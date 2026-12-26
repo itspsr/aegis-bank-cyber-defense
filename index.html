@@ -1214,9 +1214,21 @@ const PHISH_EXAMPLES=[
  ["UPI collect trap","Congratulations! You won a cashback reward of Rs 5,000. Accept the collect request and enter your UPI PIN to receive the money now."],
  ["Lottery email","Dear user, your email won the international lottery prize of $500,000. Click here to claim: http://198.51.100.23/claim — urgent, last chance!"],
  ["Genuine-looking alert","AEGIS Bank: Rs 1,250 debited from A/c XX4100 at FreshMart Kirana on 26 Dec. Not you? Call the number on your card. Never share OTP."]];
+/* defangText: make any URL/domain/IP in displayed text non-clickable
+   and non-copy-pasteable (hxxps + [.]). Applied to user-pasted
+   phishing text (result highlight, hit details, history) and audit
+   entries. The raw input stays only in the textarea/localStorage so
+   re-analysis still works; it is never rendered as a live link. */
+function defangText(text){
+ return String(text||"")
+  .replace(/https?:\/\/[^\s<>"']+/gi,m=>defangUrl(m))
+  .replace(/\bwww\.[^\s<>"']+/gi,m=>"www[.]"+m.slice(4).replace(/\./g,"[.]"))
+  .replace(/(?:[a-z0-9-]+\.)+(?:com|in|net|org|xyz|top|click|online|site|info|live|buzz|co|io|dev|app|bank|gov|edu|me|cc|pw|su|ru|cn|tk|ml|ga|cf|gq|link|shop|store|pro|biz|onion)\b(?:\/[^\s<>"']*)?/gi,
+   m=>m.replace(/\./g,"[.]"))
+  .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g,m=>m.replace(/\./g,"[.]"));}
 function highlightHits(text,hits){
- let out=esc(text);const seen=new Set();
- hits.map(h=>h.match).filter(m=>m&&m.length>2).sort((a,b)=>b.length-a.length).forEach(m=>{
+ let out=esc(defangText(text));const seen=new Set();
+ hits.map(h=>defangText(h.match)).filter(m=>m&&m.length>2).sort((a,b)=>b.length-a.length).forEach(m=>{
   if(seen.has(m.toLowerCase()))return;seen.add(m.toLowerCase());
   const em=esc(m).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
   out=out.replace(new RegExp("("+em+")","i"),"<mark>$1</mark>");});
@@ -1235,14 +1247,14 @@ function pagePhishing(){
    +'<div><span class="pill '+r.level+'" style="font-size:16px;padding:5px 16px">'+esc(r.verdict)+'</span>'
    +'<div class="muted small" style="margin-top:6px">Risk score '+r.score+'/100 · '+r.hits.length+' warning sign(s) found</div></div></div>'
    +'<h3 style="margin:16px 0 8px">Highlighted warning signs</h3><div class="hl-box">'+highlightHits(u.phishInput,r.hits)+'</div>'
-   +(r.hits.length?r.hits.map(h=>'<div class="factor"><span><b>'+esc(h.label)+'</b><br><span class="dim small">'+esc(h.detail)+'</span></span><b class="mono" style="color:'+(h.points>=20?"var(--red)":"var(--amber)")+'">+'+h.points+'</b></div>').join("")
+   +(r.hits.length?r.hits.map(h=>'<div class="factor"><span><b>'+esc(h.label)+'</b><br><span class="dim small">'+esc(defangText(h.detail))+'</span></span><b class="mono" style="color:'+(h.points>=20?"var(--red)":"var(--amber)")+'">+'+h.points+'</b></div>').join("")
      :'<p class="muted">No known scam patterns matched. That is not a guarantee — always use the official app.</p>')
    +'<h3 style="margin:16px 0 6px">What to do</h3><ul style="margin:0;padding-left:20px;line-height:1.7;color:var(--muted)">'+r.advice.map(a=>'<li>'+esc(a)+'</li>').join("")+'</ul>'
    +(r.level==="r"?'<button class="btn danger" data-act="phish-incident" style="margin-top:14px">Raise incident from this check</button>':"")
    +'</div>':"")
  +'</section>'
  +'<section class="panel"><h2>'+icon("file")+' Check history</h2><div class="list">'
- +(S.phishHistory.length?S.phishHistory.slice(0,12).map((h,i)=>'<div class="li clickable" data-act="phish-history" data-id="'+i+'" tabindex="0" role="button"><span class="pill '+h.level+'">'+h.score+'</span><div class="grow"><div style="word-break:break-word">'+esc(h.input.slice(0,110))+(h.input.length>110?"…":"")+'</div><div class="dim small mono">'+dateFmt(h.time)+' · '+esc(h.verdict)+'</div></div></div>').join("")
+ +(S.phishHistory.length?S.phishHistory.slice(0,12).map((h,i)=>'<div class="li clickable" data-act="phish-history" data-id="'+i+'" tabindex="0" role="button"><span class="pill '+h.level+'">'+h.score+'</span><div class="grow"><div style="word-break:break-word">'+esc(defangText(h.input.slice(0,110)))+(h.input.length>110?"…":"")+'</div><div class="dim small mono">'+dateFmt(h.time)+' · '+esc(h.verdict)+'</div></div></div>').join("")
    :'<p class="muted">No checks yet this session.</p>')
  +'</div>'+(S.phishHistory.length?'<button class="btn sm ghost" data-act="phish-clear-history" style="margin-bottom:10px">Clear history</button>':"")+'<p class="dim small">History is saved in this browser (localStorage) and survives reloads. In an emergency in India, dial <b style="color:var(--amber)">1930</b> and report at cybercrime.gov.in.</p></section>'
  +'</div><style>@media(max-width:980px){#phishGrid{grid-template-columns:1fr!important}}</style>';
@@ -2059,6 +2071,23 @@ function exportBlockRules(mode){
   +gen.excluded.length+" excluded) for target profile \""+gen.target+"\" via "+mode);
  if(mode==="download")toast("⬇ "+gen.filename+" downloaded ("+gen.included.length+" entries, rollback included)","ok");
  return true;}
+/* One-click hourly-feed loads, shared by Threat Intel + Blocklist pages.
+   Feodo C2 has its own richer loader (malware/port/status) on Blocklist. */
+const FEED_LOAD_SOURCES=[["spamhaus_drop4","Spamhaus DROP v4"],["spamhaus_drop6","Spamhaus DROPv6"],
+ ["blocklist_de","blocklist.de"],["cins_army","CINS Army"],["ipsum","ipsum"],
+ ["et_compromised","ET compromised"],["firehol_level1","Firehol L1"],
+ ["binarydefense","Binary Defense"],["greensnow","GreenSnow"],
+ ["tor_exits","⚠️ Tor exits (anonymity, not malware)"]];
+function feedLoadCounts(){
+ const intel=intelData(),counts={};
+ const codeToSource={B:"blocklist_de",C:"cins_army",T:"tor_exits",I:"ipsum",
+  E:"et_compromised",D:"binarydefense",G:"greensnow"};
+ Object.values(intel.ip_index||{}).forEach(codes=>{
+  for(const c of codes){const id=codeToSource[c];if(id)counts[id]=(counts[id]||0)+1;}});
+ const cidrToSource={S:"spamhaus_drop4",6:"spamhaus_drop6",H:"firehol_level1"};
+ (intel.cidr_index||[]).forEach(([,c])=>{const id=cidrToSource[c];
+  if(id)counts[id]=(counts[id]||0)+1;});
+ return counts;}
 function pageBlocklist(){
  const u=S.ui;
  (S.blockIndicators||[]).forEach(e=>blSyncLogin(e)); // expired/disabled unsync from Login Guard
@@ -2068,6 +2097,7 @@ function pageBlocklist(){
  const conflicts=entries.filter(e=>blAllowConflict(e));
  const gen=generateBlockRules(u.blFormat,u.blTarget);
  const c2=(LIVE.data&&Array.isArray(LIVE.data.c2_indicators))?LIVE.data.c2_indicators:[];
+ const feedLoadCountsCache=feedLoadCounts();
  const sevPill=s=>'<span class="pill '+(s==="Critical"||s==="High"?"r":s==="Medium"?"a":"n")+'">'+esc(s)+'</span>';
  const expiryOptions=sel=>Object.keys(BL_EXPIRY).map(k=>'<option value="'+k+'"'
   +(k===sel?" selected":"")+'>'+(k==="permanent"?"Permanent":"Block for "+k)+'</option>').join("");
@@ -2123,6 +2153,11 @@ function pageBlocklist(){
  +(c2.length?" ("+c2.filter(i=>i.status==="online").length+" online)":" — refresh the live layer on Command Center if this is 0")
  +'. ⚠️ Verify before blocking: C2 IPs are often on shared cloud hosting and get recycled — a stale IP may now belong to someone innocent.</p>'
  +'<button class="btn danger" data-act="bl-load-c2" '+(c2.length?"":"disabled")+'>Load '+c2.length+' C2 indicators (7-day block)</button>'
+ +'<h3 style="margin-top:20px">Load hourly threat feeds (one click)</h3>'
+ +'<p class="muted small">Same loaders as Threat Intel: adds the loaded subset (max 5,000 per source) with source tag + 7-day expiry, duplicates merged. Counts = indicators in the loaded lookup set (capped — full feed totals are in the Threat Intel source registry). Tor exits are anonymity infrastructure, not proof of malice — blocking them can lock out legitimate privacy users. Rule copy/download still needs the authorisation checkbox below.</p>'
+ +'<div class="row">'+FEED_LOAD_SOURCES.map(([id,l])=>{
+    const n=(feedLoadCountsCache[id]||0);
+    return '<button class="btn sm" data-act="intel-load" data-id="'+id+'" '+(n?"":"disabled")+'>'+esc(l)+' ('+num(Math.min(n,5000))+(n>5000?" of "+num(n):"")+')</button>';}).join("")+'</div>'
  +'</section>'
  // Tester + allowlist
  +'<div>'
@@ -2329,11 +2364,7 @@ function pageIntel(){
   ||JSON.stringify(x).toLowerCase().includes(u.cveQ.toLowerCase()));
  const breaches=((intel.breaches||{}).recent||[]).filter(b=>!u.breachQ
   ||(b.name+" "+b.domain).toLowerCase().includes(u.breachQ.toLowerCase()));
- const loadBtns=[["spamhaus_drop4","Spamhaus DROP"],["spamhaus_drop6","DROPv6"],
-  ["blocklist_de","blocklist.de"],["cins_army","CINS Army"],["ipsum","ipsum"],
-  ["et_compromised","ET compromised"],["firehol_level1","Firehol L1"],
-  ["binarydefense","Binary Defense"],["greensnow","GreenSnow"],
-  ["tor_exits","⚠️ Tor exits (anonymity, not malware)"]];
+ const loadBtns=FEED_LOAD_SOURCES;
  return head("THREAT INTEL","19 real public defensive feeds, refreshed hourly into this site. Lookups search the loaded data locally — nothing is scanned, probed or fetched. Phishing URLs are defanged and never clickable.")
  +'<div class="row" style="align-items:stretch;margin-bottom:16px">'
  +[["Sources live",(t.sources_live??reg.filter(x=>x.ok).length)+" / "+(t.sources_total??(reg.length||19)),"public feeds, hourly"],
@@ -2365,16 +2396,20 @@ function pageIntel(){
  +'<div class="list">'+cves.slice(0,15).map(x=>'<div class="li"><div class="grow"><b class="mono">'+esc(x.cve)+'</b> '
   +(x.kev?'<span class="pill r">KEV exploited</span>':"")
   +(x.epss!=null?' <span class="pill a">EPSS '+(x.epss*100).toFixed(1)+'%</span>':"")
-  +(x.cvss!=null?' <span class="pill c">CVSS '+x.cvss+'</span>':"")
+  +(x.cvss!=null?' <span class="pill c">CVSS '+x.cvss+'</span>'
+    :' <span class="pill n" title="No CVSS in the loaded NVD 7-day window for this CVE">CVSS —</span>')
   +'<div class="muted small">'+esc([x.vendor,x.product].filter(Boolean).join(" ")||x.summary||"")+'</div>'
   +'<div class="dim small">Patch rank '+x.rank+' · '+esc(x.why)+'</div></div></div>').join("")
- +'</div><p class="dim small">KEV = CISA actively-exploited · EPSS = FIRST exploit probability · CVSS = NVD severity. Patch KEV first.</p></section>'
+ +'</div><p class="dim small">KEV = CISA actively-exploited · EPSS = FIRST exploit probability · CVSS = NVD severity (CVSS — means no score in the loaded NVD 7-day window, common for older KEV entries). Patch KEV first.</p></section>'
  +'<section class="panel"><h2>'+icon("users")+' Breach watch</h2>'
  +'<input type="search" id="breachQ" placeholder="Search company / domain…" value="'+esc(u.breachQ||"")+'" style="width:100%" aria-label="Search breaches">'
  +'<div class="row" style="margin:10px 0"><button class="btn sm primary" data-act="breach-filter">Search</button></div>'
- +'<div class="list">'+breaches.slice(0,12).map(b=>'<div class="li"><div class="grow"><b>'+esc(b.name)+'</b>'
+ +'<p class="dim small">Loaded set: '+num(((intel.breaches||{}).recent||[]).length)+' most recent of '+num((intel.breaches||{}).total||((intel.breaches||{}).recent||[]).length)+' catalogue breaches.</p>'
+ +'<div class="list">'+(breaches.length?breaches.slice(0,12).map(b=>'<div class="li"><div class="grow"><b>'+esc(b.name)+'</b>'
   +'<div class="muted small mono">'+esc(b.domain||"no domain")+' · breach '+esc(b.breach_date)+' · added '+esc(b.added_date)+'</div>'
   +'<div class="dim small">'+num(b.pwn_count||0)+' accounts · exposed: '+esc((b.data_classes||[]).join(", "))+'</div></div></div>').join("")
+  +(breaches.length>12?'<p class="dim small">Showing 12 of '+breaches.length+' matches — refine the search.</p>':"")
+  :'<div class="hl-box" style="margin:4px 0">No match in the loaded recent-breach set ('+num(((intel.breaches||{}).recent||[]).length)+' of '+num((intel.breaches||{}).total||0)+' catalogue)'+(u.breachQ?' for “'+esc(u.breachQ)+'”':"")+'. Older breaches may not be loaded — that does not mean the company was never breached. Check the full catalogue at haveibeenpwned.com.</div>')
  +'</div><p class="dim small">Data: <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a> (CC BY 4.0). Catalogue only — no email search is performed.</p></section>'
  +'</div>'
  +'<div class="grid" style="grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);align-items:start;margin-top:16px" id="intelGrid">'
@@ -2404,14 +2439,15 @@ function intelResultHTML(r){
    +'</div></div>';}
  if(r.type==="domain")
   return '<b class="mono">'+esc(r.defanged)+'</b>'
-   +(r.phishing?'<p style="color:var(--red)">🚨 Domain is in the Phishing.Database active set ('+esc(r.phishing.domain)+'). Do not visit, do not enter credentials. <button class="btn sm danger" data-act="intel-block" data-id="'+esc(r.query)+'">Add domain to Blocklist</button></p>'
+   +(r.phishing?'<p style="color:var(--red)">🚨 Domain is in the Phishing.Database active set ('+esc(defangText(r.phishing.domain))+'). Do not visit, do not enter credentials. <button class="btn sm danger" data-act="intel-block" data-id="'+esc(r.query)+'">Add domain to Blocklist</button></p>'
      :'<p class="muted small">Domain not in the loaded phishing-domain sample (capped set — not a safety guarantee).</p>')
    +(r.breach?'<p class="small">⚠️ Breach catalogue: <b>'+esc(r.breach.name)+'</b> ('+esc(r.breach.breach_date)+', '+num(r.breach.pwn_count||0)+' accounts, exposed: '+esc((r.breach.data_classes||[]).join(", "))+'). Source: Have I Been Pwned.</p>':"");
  if(r.type==="cve")
   return r.found?'<b class="mono">'+esc(r.query)+'</b> '
    +(r.row.kev?'<span class="pill r">KEV — actively exploited, patch first</span>':"")
    +(r.row.epss!=null?' <span class="pill a">EPSS '+(r.row.epss*100).toFixed(1)+'%</span>':"")
-   +(r.row.cvss!=null?' <span class="pill c">CVSS '+r.row.cvss+'</span>':"")
+   +(r.row.cvss!=null?' <span class="pill c">CVSS '+r.row.cvss+'</span>'
+     :' <span class="pill n" title="No CVSS in the loaded NVD 7-day window for this CVE">CVSS —</span>')
    +'<p class="muted small">'+esc([r.row.vendor,r.row.product].filter(Boolean).join(" ")||r.row.summary||"")+'</p>'
    :'<b class="mono">'+esc(r.query)+'</b><p class="muted small">'+esc(r.note)+'</p>';
  return '<p class="muted small">'+esc(r.note||"Nothing to show.")+'</p>';
@@ -2943,7 +2979,7 @@ document.addEventListener("click",e=>{
     S.ui.phishInput=input;const r=PhishingEngine.analyse(input);
     const feedHit=phishingFeedMatch(input);
     if(feedHit){r.hits.unshift({label:"Known phishing domain (Phishing.Database feed)",
-     detail:"Domain "+feedHit.domain+" is in the hourly Phishing.Database active set. Do not visit or enter credentials.",points:45});
+     detail:"Domain "+defangText(feedHit.domain)+" is in the hourly Phishing.Database active set. Do not visit or enter credentials.",points:45});
      r.score=Math.min(100,r.score+45);
      r.level=r.score>=60?"r":r.score>=30?"a":"g";
      r.verdict=r.level==="r"?"Likely scam — do not click or pay":r.level==="a"?"Suspicious — verify via official app":"Low risk signals found";}
@@ -3097,7 +3133,7 @@ document.addEventListener("click",e=>{
   /* threat intel */
   case "intel-lookup":{const q=$("#intelQ").value.trim();
     S.ui.intelQ=q;S.ui.intelResult=intelLookup(q);
-    audit("Threat-intel lookup: "+q.slice(0,80)+" → "+S.ui.intelResult.type
+    audit("Threat-intel lookup: "+defangText(q.slice(0,80))+" → "+S.ui.intelResult.type
      +(S.ui.intelResult.found?" (found)":" (not listed)"));render(true);break;}
   case "intel-block":{if(!guard("Analyst","edit the blocklist"))break;
     const res=addBlockIndicators([{value:id,source:"Threat Intel lookup",
@@ -3109,11 +3145,16 @@ document.addEventListener("click",e=>{
   case "intel-load":{if(!guard("Analyst","load feed indicators"))break;
     const load=intelLoadSource(id);
     if(!load.values.length){toast("No loaded indicators for "+esc(load.label)+" — refresh feeds first","crit");break;}
+    if(load.total>5000&&!confirm(load.label+" has "+load.total.toLocaleString("en-IN")
+      +" indicators in the loaded lookup set. Add the first 5,000 to your Blocklist "
+      +"(7-day expiry, duplicates merged)? You can delete them later, but generated "
+      +"rules would include them — verify shared-hosting/recycled IPs first."))break;
     const res=addBlockIndicators(load.values.map(v=>({value:v,source:load.label,
      reason:"Hourly threat feed — verify before applying rules (shared hosting / recycled IPs)",
      severity:id==="tor_exits"?"Low":"Medium"})),{expiry:"7d"});
     S.ui.intelMsg=load.label+": added "+res.added+", merged "+res.merged
      +" of "+load.values.length+" loaded subset ("+load.total+" in lookup set).";
+    S.ui.blMsg=S.ui.intelMsg+" Verify before applying rules.";
     audit("Loaded feed into blocklist: "+load.label+" ("+res.added+" added)");
     toast("⛔ "+res.added+" indicator(s) added from "+esc(load.label),"ok");
     render(true);break;}
