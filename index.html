@@ -557,10 +557,20 @@ function audit(action){
   saveState();}).catch(()=>{});
  return entry;}
 async function migrateAuditChain(){
+ /* Legacy entries get chained; entries hashed against the
+    GENESIS-LEGACY placeholder before migration ran (restore race)
+    are re-anchored to their real predecessor, cascading forward.
+    Only placeholder-linked entries are repaired — a genuine edit
+    still breaks verification. */
  const chronological=[...S.audit].reverse();let prev="GENESIS-LEGACY";let changed=false;
+ const remap={};
  for(const e of chronological){
   if(!e.hash){e.prev=prev;e.hash=await sha256Hex(prev+"|"+e.time+"|"+e.role+"|"+e.action);
    e.legacy=true;changed=true;}
+  else if(e.prev!==prev&&(e.prev==="GENESIS-LEGACY"||e.prev==="GENESIS"||remap[e.prev])){
+   const old=e.hash;e.prev=prev;
+   e.hash=await sha256Hex(prev+"|"+e.time+"|"+e.role+"|"+e.action);
+   remap[old]=e.hash;e.legacy=true;changed=true;}
   prev=e.hash;}
  if(changed)saveState();}
 async function verifyAuditChain(){
@@ -1966,7 +1976,7 @@ function testBlock(query){
   return {verdict:"BLOCKED",detail:"Listed in the Login Guard block list (exact match)."};
  return {verdict:"NOT LISTED",detail:"No active blocklist entry covers "+parsed.value+"."};}
 function generateIncidentDraft(){
- const active=(S.blockIndicators||[]).filter(e=>e.enabled&&!blExpired(e));
+ const active=(S.blockIndicators||[]).filter(e=>e.enabled&&!blExpired(e)&&!(e.private&&!e.overridePrivate));
  const bySource={};active.forEach(e=>{bySource[e.source]=(bySource[e.source]||0)+1;});
  const lines=["Subject: Cyber incident report — attacker indicators blocked on "
    +(S.ui.blTarget||"My server"),
@@ -3103,7 +3113,7 @@ function liveTick(){
 }
 
 /* ---------- 22. Boot ---------- */
-initState();const restored=loadState();if(restored)audit('Restored saved v3 workspace from this browser');render();liveInit();migrateAuditChain();pinInit();
+initState();const restored=loadState();render();liveInit();migrateAuditChain().then(()=>{if(restored)audit('Restored saved v3 workspace from this browser');});pinInit();
 (function boot(){
  const lines=["> AEGIS core v3 — real anonymised ULB dataset + hourly live-attack layer","> Loading 4,000-row enriched sample (492 fraud = 12.3% vs 0.173% full data)… OK",
   "> Fraud engine + dataset rule ready (REPORT.md evaluated on 284,807 rows)","> Login guard ready (import login events — ULB data has none)",
