@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
 [![Real data](https://img.shields.io/badge/REAL%20ANONYMISED%20DATA-ULB%202013-green.svg)](#-real-dataset-no-demo-seed)
 
-**A defensive security command center running on real anonymised bank-fraud data** — fraud detection, login guarding, phishing checks, log analysis, incident management and training in one local-only web app. No backend, no uploads, no tracking: everything runs inside your browser.
+**A defensive security command center running on real anonymised bank-fraud data** — fraud detection, login guarding, phishing checks, log analysis, incident management and training in one web app, with an **hourly-updated live cyber-attack globe**. No backend, no uploads, no tracking: your data never leaves your browser (the app only fetches this site's own `data/live-attacks.json`, plus Google Fonts).
 
 **▶️ Live app:** https://itspsr.github.io/aegis-bank-cyber-defense/
 **📊 Full-dataset report:** [REPORT.md](REPORT.md) · **🗂️ Sample data:** [data/ulb-creditcard-sample.csv](data/ulb-creditcard-sample.csv)
@@ -21,7 +21,23 @@ Since v3, AEGIS has **no simulated seed data** — no fake customers, transactio
 - **Dataset replay, not a fake live stream:** Fraud Detector replays the real sample rows in elapsed-time order (play/pause/speed). Every row shows the engine verdict **next to its true dataset label** (Fraud/Legit), amounts in **€**, and Day + elapsed clock. Device/location/beneficiary are shown as **“Not in dataset”** — the ULB data is PCA-anonymised (V1–V28), so those factors are never invented.
 - **Honest empty states:** Login Guard, Customer Profiles and Incident Center start empty because the dataset contains no logins, identities or incidents. Import/add your own data and they come alive. Settings offers **Restore ULB dataset** and **Clear all — empty workspace** (no demo seed comes back).
 - **Full-data report built in:** the Reports page and [REPORT.md](REPORT.md) analyse **all 284,807 rows** (file SHA-256 verified: `76274b69…51a89`): amount bands, elapsed-hour fraud rates, anonymised-feature separation, and the explainable AEGIS scoring rule evaluated against true labels — **OTP ≥40: precision 4.94%, recall 71.95%; Hold ≥70: precision 67.57%, recall 15.24%**. Downloadable as Markdown/CSV/JSON, plus a printable view.
-- **Realistic globe:** dotted-landmass Earth (hand-encoded continent outlines, orthographic projection, day/night terminator, atmosphere rim, specular highlight, graticule, stars, DPR-aware, reduced-motion aware, hover to pause). Europe — the dataset origin — is highlighted; markers/arcs are labelled **schematic** because the dataset has no geo locations. No external images or textures.
+- **Realistic globe:** dotted-landmass Earth (hand-encoded continent outlines, orthographic projection, day/night terminator, atmosphere rim, specular highlight, graticule, stars, DPR-aware, reduced-motion aware, hover to pause). Europe — the dataset origin — is highlighted; ULB markers/arcs are labelled **schematic** because the dataset has no geo locations. No external images or textures.
+
+## 🌍 Live cyber attacks — updated hourly
+
+The Command Center globe has a **live layer** (toggle: Both / Live attacks / ULB dataset) fed by [`data/live-attacks.json`](data/live-attacks.json), refreshed **every hour** by the GitHub Actions workflow [`.github/workflows/update-attacks.yml`](.github/workflows/update-attacks.yml) (cron `17 * * * *` UTC + manual dispatch) running [`tools/update_attacks.py`](tools/update_attacks.py) (Python stdlib only, no API keys/secrets). It commits only when the data changed. The app fetches that same-origin JSON on load, every 60 minutes, and on **Refresh now**; offline/local-file use falls back to the last cached copy, then an embedded snapshot, always labelled with its generated date and a **STALE** badge when older than 3 hours or a refresh failed.
+
+Sources (each optional — one failing keeps its last-good slice and never breaks the update):
+
+| Source | What it adds |
+|--------|--------------|
+| [ransomware.live](https://www.ransomware.live/) | **Claimed** ransomware victims (24h / 7d totals, by victim country, recent list). ⚠️ These are **unverified claims from leak sites, not confirmed breaches**. Only victim/group/country/date/activity are stored — leak (onion) URLs, descriptions, screenshots and domains are never written to the repo. |
+| [abuse.ch Feodo Tracker](https://feodotracker.abuse.ch/) | Online botnet command-and-control servers, aggregated by country and malware family. Raw IPs are never stored or displayed — counts only. |
+| [CISA KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known Exploited Vulnerabilities added in the last 7/14 days (public domain, attributed to CISA). |
+
+Globe markers sit at **country centroids** (approximate), sized by claimed victims (7d) + online C2; arcs toward India are **schematic direction only** — the feeds contain no attack paths. Country is the victim/C2 country as reported by each feed.
+
+**Privacy:** the browser only fetches `data/live-attacks.json` from the same origin (plus Google Fonts). Imported/user data is never sent anywhere. **To disable the hourly updates:** delete or disable `.github/workflows/update-attacks.yml` in the repo's Actions tab — the app keeps working from the last committed JSON / cache / snapshot. Note: GitHub pauses scheduled workflows in public repos after **60 days without repository activity**; any push re-enables them.
 
 The Attack Simulator remains the **only** synthetic-event source, clearly labelled training-only, so the real dataset is never polluted with invented attacks. Academy lessons/quiz also remain.
 
@@ -29,7 +45,7 @@ The Attack Simulator remains the **only** synthetic-event source, clearly labell
 
 | # | Module | What it does |
 |---|--------|--------------|
-| 1 | **Command Center** | Sample/full-data KPIs with enrichment disclosure, explained security score, realistic Europe-highlighted globe, event feed, full-data elapsed-hour fraud chart, verdict mix, top-5 riskiest transactions |
+| 1 | **Command Center** | Sample/full-data KPIs with enrichment disclosure, explained security score, realistic globe with hourly live-attack layer (claimed victims + botnet C2 + CISA KEV, layer toggle, refresh, stale labelling) plus ULB Europe layer, event feed, full-data elapsed-hour fraud chart, verdict mix, top-5 riskiest transactions |
 | 2 | **Fraud Detector** | ULB dataset replay (play/pause/speed) + your imported UPI/card/net-banking/ATM data; factor-by-factor scoring (dataset rule for ULB rows), Allow/OTP/Hold, engine-vs-label, approve/block (saved as local overrides), manual test, search/filters, CSV export |
 | 3 | **Login Guard** | Starts empty (no logins in ULB data). Import login events → brute-force, credential-stuffing, impossible-travel, new-device detection, auto-lock countdowns, allow/block lists, sessions |
 | 4 | **Phishing & Scam Checker** | Text-only URL/SMS/email/UPI analysis with highlighted warning signs — **pasted links are never opened** |
@@ -44,7 +60,7 @@ The Attack Simulator remains the **only** synthetic-event source, clearly labell
 
 ## 💾 Persistence & your data
 
-- Versioned `localStorage` store (`aegis-v3-state`). The ULB sample is re-derived from embedded rows on load — only your imported/added data, settings, histories, audit log and approve/block overrides on dataset rows are saved. Everything survives reloads; nothing is uploaded.
+- Versioned `localStorage` store (`aegis-v3-state`). The ULB sample is re-derived from embedded rows on load — only your imported/added data, settings, histories, audit log and approve/block overrides on dataset rows are saved. Everything survives reloads; your data is never uploaded. The last fetched live-attack JSON is cached separately (`aegis-live-attacks`) for offline use.
 - **v2 note:** v2 demo-era state/backups are intentionally **not migrated** — v3 starts from the real ULB dataset. Export a v2 backup before upgrading if you need old demo data.
 - **Import formats** (parsed locally, max 5 MB, bad rows skipped/counted, imported text escaped):
   - Transactions CSV/JSON: `timestamp,customer,amount,channel,device,location,beneficiary` — plus optional `label,elapsed_seconds,v14` for ULB-format rows (scored by the dataset engine).
@@ -70,6 +86,7 @@ Or use the [live app](https://itspsr.github.io/aegis-bank-cyber-defense/).
 - **Elapsed time only** — exact clock times are unpublished; “hour” means elapsed-time hour.
 - **Enriched sample** — 12.3% fraud in-app vs 0.173% full data. Always use [REPORT.md](REPORT.md) full-data numbers when quoting.
 - **Teaching baseline, not a production model.** The explainable rule's full-data precision/recall are published above and in REPORT.md.
+- **Live layer is claims + counts, not confirmed attacks.** Ransomware victims are unverified leak-site claims; a listed organisation may not have been breached. Feodo C2 counts cover only the botnet families that tracker follows. Do not use the live layer for decisions about real organisations.
 - **Not connected to any real bank.** AEGIS never scans, contacts or attacks real systems, never opens pasted links, and must not be used for decisions about real people or payments.
 - **Never enter real banking credentials/OTP/PIN**, and do not import real customer PII. In a real fraud emergency in India: call your bank, dial **1930**, report at cybercrime.gov.in.
 

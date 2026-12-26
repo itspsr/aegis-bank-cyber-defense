@@ -173,7 +173,7 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
   <div id="mainWrap">
     <header id="topbar"></header>
     <main id="main" tabindex="-1"></main>
-    <footer>AEGIS is a defensive, local-only tool running on the real anonymised ULB / Worldline credit-card dataset (Sep 2013, DbCL-1.0) plus anything you import — which stays only in this browser. It never scans, contacts or attacks real systems, and never asks for real banking credentials, OTP or PIN. <span class="badge">REAL ANONYMISED DATA – ULB 2013</span></footer>
+    <footer>AEGIS is a defensive tool running on the real anonymised ULB / Worldline credit-card dataset (Sep 2013, DbCL-1.0) plus anything you import — which stays only in this browser and is never sent anywhere. The globe also shows hourly public threat-feed aggregates fetched from this site's own data/live-attacks.json (claimed victims are unverified leak-site claims). It never scans, contacts or attacks real systems, and never asks for real banking credentials, OTP or PIN. <span class="badge">REAL ANONYMISED DATA – ULB 2013</span></footer>
   </div>
 </div>
 <div id="modalWrap" role="dialog" aria-modal="true"></div>
@@ -191,8 +191,10 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
      4. UI components + 12 page renderers
      5. Action delegation, live simulation loop, boot
    Defensive/local use only. User-imported data is parsed and stored
-   only in this browser (localStorage). No network calls are made to
-   any bank, scanner or target (Google Fonts excepted). Pasted links
+   only in this browser (localStorage) and never sent anywhere. The
+   only network fetch is the same-origin data/live-attacks.json
+   (hourly public threat-feed aggregates; Google Fonts excepted).
+   No bank, scanner or target is ever contacted. Pasted links
    are analysed as text only and never opened. Never import real
    customer PII or enter real banking credentials/OTP/PIN here.
    ============================================================ */
@@ -221,7 +223,8 @@ gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4
 eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/>',
 check:'<path d="M4 12.5l5 5L20 6.5"/>',x:'<path d="M5 5l14 14M19 5L5 19"/>',pause:'<path d="M8 5v14M16 5v14"/>',
 play:'<path d="M7 4l13 8-13 8z"/>',download:'<path d="M12 3v12M6 10l6 6 6-6M4 21h16"/>',
-search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/>',snow:'<path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3"/>'};
+search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/>',snow:'<path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3"/>'};
 const icon=(n,s=19)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[n]||ICONS.shield)+'</svg>';
 
 /* ---------- 2. Detection engines (UI-free) ---------- */
@@ -632,6 +635,122 @@ function download(name,content,type){const a=document.createElement("a");
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 const csvCell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
+/* ---------- 4b. Live cyber-attack layer (hourly, same-origin) ----------
+   A GitHub Actions workflow refreshes data/live-attacks.json every
+   hour from public feeds (ransomware.live claimed victims — unverified
+   leak-site claims, abuse.ch Feodo Tracker botnet C2 counts, CISA
+   KEV). The app fetches ONLY that same-origin JSON (plus Google
+   Fonts); user/imported data is never sent anywhere. Offline or
+   local-file use falls back to the last cached copy, then to the
+   embedded snapshot below, always labelled with its date. Every
+   feed string is escaped before rendering (attacker-controlled). */
+const LIVE_SNAPSHOT={"generated_at":"2026-12-26T18:12:01+00:00","sources":{"ransomware_live":{"ok":true,"fetched_at":"2026-12-26T18:12:01+00:00","count":1083},"feodo_tracker":{"ok":true,"fetched_at":"2026-12-26T18:12:01+00:00","count":5},"cisa_kev":{"ok":true,"fetched_at":"2026-12-26T18:12:01+00:00","count":1867}},"totals":{"victims_24h":41,"victims_7d":398,"c2_online":1,"c2_total":5,"kev_7d":6,"kev_14d":43},"c2_by_malware":{"QakBot":1},"by_country":[{"code":"US","name":"United States","lat":39.8,"lon":-98.6,"victims":163,"c2":1,"total":164},{"code":"??","name":"Unknown","lat":null,"lon":null,"victims":50,"c2":0,"total":50},{"code":"DE","name":"Germany","lat":51.1,"lon":10.4,"victims":26,"c2":0,"total":26},{"code":"GB","name":"United Kingdom","lat":54.0,"lon":-2.5,"victims":12,"c2":0,"total":12},{"code":"CA","name":"Canada","lat":56.1,"lon":-106.3,"victims":10,"c2":0,"total":10},{"code":"CH","name":"Switzerland","lat":46.8,"lon":8.2,"victims":10,"c2":0,"total":10},{"code":"AU","name":"Australia","lat":-25.3,"lon":133.8,"victims":8,"c2":0,"total":8},{"code":"ES","name":"Spain","lat":40.2,"lon":-3.6,"victims":8,"c2":0,"total":8},{"code":"FR","name":"France","lat":46.6,"lon":2.5,"victims":7,"c2":0,"total":7},{"code":"MX","name":"Mexico","lat":23.6,"lon":-102.6,"victims":7,"c2":0,"total":7},{"code":"NL","name":"Netherlands","lat":52.2,"lon":5.3,"victims":7,"c2":0,"total":7},{"code":"TW","name":"Taiwan","lat":23.7,"lon":121.0,"victims":6,"c2":0,"total":6},{"code":"BR","name":"Brazil","lat":-14.2,"lon":-51.9,"victims":5,"c2":0,"total":5},{"code":"IN","name":"India","lat":21.1,"lon":78.4,"victims":5,"c2":0,"total":5},{"code":"NZ","name":"New Zealand","lat":-41.8,"lon":172.8,"victims":5,"c2":0,"total":5},{"code":"PH","name":"Philippines","lat":12.9,"lon":121.8,"victims":5,"c2":0,"total":5},{"code":"AE","name":"UAE","lat":24.2,"lon":54.3,"victims":3,"c2":0,"total":3},{"code":"AR","name":"Argentina","lat":-38.4,"lon":-63.6,"victims":3,"c2":0,"total":3},{"code":"BE","name":"Belgium","lat":50.6,"lon":4.6,"victims":3,"c2":0,"total":3},{"code":"CN","name":"China","lat":35.0,"lon":104.9,"victims":3,"c2":0,"total":3},{"code":"ID","name":"Indonesia","lat":-2.2,"lon":118.0,"victims":3,"c2":0,"total":3},{"code":"IT","name":"Italy","lat":42.8,"lon":12.8,"victims":3,"c2":0,"total":3},{"code":"MY","name":"Malaysia","lat":4.2,"lon":102.2,"victims":3,"c2":0,"total":3},{"code":"SG","name":"Singapore","lat":1.35,"lon":103.8,"victims":3,"c2":0,"total":3},{"code":"TH","name":"Thailand","lat":15.9,"lon":101.0,"victims":3,"c2":0,"total":3},{"code":"CO","name":"Colombia","lat":4.6,"lon":-74.1,"victims":2,"c2":0,"total":2},{"code":"IL","name":"Israel","lat":31.0,"lon":34.9,"victims":2,"c2":0,"total":2},{"code":"NO","name":"Norway","lat":64.6,"lon":11.5,"victims":2,"c2":0,"total":2},{"code":"PL","name":"Poland","lat":51.9,"lon":19.4,"victims":2,"c2":0,"total":2},{"code":"RU","name":"Russia","lat":60.0,"lon":90.0,"victims":2,"c2":0,"total":2},{"code":"TR","name":"Türkiye","lat":39.0,"lon":35.2,"victims":2,"c2":0,"total":2},{"code":"VE","name":"Venezuela","lat":6.4,"lon":-66.6,"victims":2,"c2":0,"total":2},{"code":"VN","name":"Vietnam","lat":14.1,"lon":108.3,"victims":2,"c2":0,"total":2},{"code":"ZA","name":"South Africa","lat":-29.0,"lon":24.7,"victims":2,"c2":0,"total":2},{"code":"AT","name":"Austria","lat":47.6,"lon":14.1,"victims":1,"c2":0,"total":1},{"code":"BO","name":"Bolivia","lat":-16.3,"lon":-63.6,"victims":1,"c2":0,"total":1},{"code":"CR","name":"Costa Rica","lat":9.7,"lon":-84.0,"victims":1,"c2":0,"total":1},{"code":"CZ","name":"Czechia","lat":49.8,"lon":15.5,"victims":1,"c2":0,"total":1},{"code":"EC","name":"Ecuador","lat":-1.8,"lon":-78.2,"victims":1,"c2":0,"total":1},{"code":"FI","name":"Finland","lat":64.0,"lon":26.0,"victims":1,"c2":0,"total":1}],"recent_victims":[{"victim":"The Standard Club","group":"qilin","country":"GB","country_name":"United Kingdom","date":"2026-12-26","activity":"Financial Services"},{"victim":"FIBONA GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Hospitality"},{"victim":"RKM-Arens Anlagenbau GmbH + Uhlig Wel-Cor GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Manufacturing"},{"victim":"Lahntechnik GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Manufacturing"},{"victim":"Melimu","group":"thegentlemen","country":"FI","country_name":"Finland","date":"2026-12-26","activity":"Education"},{"victim":"Licking Heights Local School District","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Education"},{"victim":"Secure America","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Technology"},{"victim":"Lumos Nigeria","group":"thegentlemen","country":"NG","country_name":"Nigeria","date":"2026-12-26","activity":"Energy & Utilities"},{"victim":"Lueder Larkin Hunter","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Professional Services"},{"victim":"Citrus Grande Hotel Pattaya","group":"thegentlemen","country":"TH","country_name":"Thailand","date":"2026-12-26","activity":"Hospitality"},{"victim":"Blue Stone","group":"thegentlemen","country":"AU","country_name":"Australia","date":"2026-12-26","activity":"Education"},{"victim":"Calbee America","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Retail & E-Commerce"}],"kev_recent":[{"cve":"CVE-2026-156442","vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-156441","vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-125615","vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-144980","vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-138442","vendor":"ServiceNow","product":"ServiceNow AI Platform","date_added":"2026-12-22","ransomware_use":"Unknown"},{"cve":"CVE-2026-145459","vendor":"Apple","product":"iOS and iPadOS","date_added":"2026-12-22","ransomware_use":"Unknown"},{"cve":"CVE-2026-152070","vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-152079","vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown"}]};
+const LIVE={data:LIVE_SNAPSHOT,origin:"snapshot",fetchedAt:null,error:null,
+ layer:"both",nextCheck:null,timer:null};
+const liveNum=v=>{const n=Number(v);return isFinite(n)?n:0;};
+function liveValid(d){return !!(d&&typeof d==="object"&&d.generated_at&&d.totals
+ &&Array.isArray(d.by_country)&&Array.isArray(d.recent_victims));}
+function liveInit(){
+ try{const raw=localStorage.getItem("aegis-live-attacks");
+  if(raw){const c=JSON.parse(raw);
+   if(c&&liveValid(c.data)&&(!LIVE.data
+     ||Date.parse(c.data.generated_at)>=Date.parse(LIVE.data.generated_at))){
+    LIVE.data=c.data;LIVE.origin="cache";LIVE.fetchedAt=c.fetched_at||null;}}}catch(e){}
+ refreshLive(false);
+ if(LIVE.timer)clearInterval(LIVE.timer);
+ LIVE.timer=setInterval(()=>refreshLive(false),60*60*1000); // hourly
+}
+function refreshLive(manual){
+ LIVE.nextCheck=Date.now()+60*60*1000;
+ if(typeof fetch!=="function"){LIVE.error="fetch unavailable";return Promise.resolve(false);}
+ return fetch("data/live-attacks.json",{cache:"no-cache"})
+  .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+  .then(d=>{if(!liveValid(d))throw new Error("unexpected data shape");
+   LIVE.data=d;LIVE.origin="network";LIVE.fetchedAt=Date.now();LIVE.error=null;
+   try{localStorage.setItem("aegis-live-attacks",
+    JSON.stringify({fetched_at:LIVE.fetchedAt,data:d}));}catch(e){}
+   if(manual)toast("🌍 Live attack data refreshed — generated "+dateFmt(Date.parse(d.generated_at)),"ok");
+   if(typeof S!=="undefined"&&S&&S.page==="command")render(true);
+   return true;})
+  .catch(err=>{LIVE.error=String(err&&err.message||err);
+   if(manual)toast("⚠️ Could not refresh live data ("+esc(LIVE.error)+") — showing "+LIVE.origin+" copy","crit");
+   if(typeof S!=="undefined"&&S&&S.page==="command")render(true);
+   return false;});
+}
+function liveAgeText(gen){const mins=Math.max(0,Math.round((Date.now()-gen)/60000));
+ if(mins<2)return "just now";if(mins<60)return mins+" min ago";
+ const h=Math.floor(mins/60);return h+"h "+(mins%60)+"m ago";}
+function livePanelHTML(){
+ const d=LIVE.data;
+ if(!liveValid(d))return '<section class="panel" style="margin-top:16px"><h2>'+icon("globe")
+  +' Live cyber attacks — updated hourly</h2><p class="muted">Live feed unavailable offline. '
+  +'Open the hosted app to load data/live-attacks.json.</p>'
+  +'<button class="btn sm primary" data-act="live-refresh">Refresh now</button></section>';
+ const gen=Date.parse(d.generated_at),t=d.totals||{};
+ const stale=(Date.now()-gen)>3*60*60*1000||!!LIVE.error;
+ const originTxt=LIVE.origin==="network"?"fetched from this site"
+  :LIVE.origin==="cache"?"last cached copy in this browser"
+  :"embedded snapshot (offline/local-file fallback)";
+ const top=(d.by_country||[]).filter(c=>c&&c.code!=="??").slice(0,8);
+ const maxTop=Math.max(1,...top.map(c=>liveNum(c.total)));
+ const src=d.sources||{};
+ const srcLine=Object.entries(src).map(([k,v])=>esc(k.replace(/_/g," "))
+  +(v&&v.ok?' <span style="color:var(--green)">●</span>'
+    :' <span style="color:var(--amber)">● unavailable'+(v&&v.carried_over?" (last-good kept)":"")+'</span>')).join(" · ");
+ const stat=(label,val,sub,color)=>'<div class="panel" style="flex:1;min-width:140px;padding:12px">'
+  +'<div class="k-label"><span>'+label+'</span></div><div class="k-val" style="color:'+color+'">'
+  +num(liveNum(val))+'</div><div class="k-sub">'+sub+'</div></div>';
+ return '<section class="panel" style="margin-top:16px" aria-label="Live cyber attacks">'
+ +'<div class="row" style="justify-content:space-between"><h2 style="margin:0">'+icon("globe")
+ +' Live cyber attacks — updated hourly '+(stale?'<span class="pill a">STALE</span>':'<span class="pill g">LIVE</span>')+'</h2>'
+ +'<button class="btn sm primary" data-act="live-refresh">↻ Refresh now</button></div>'
+ +'<p class="muted small" style="margin:8px 0">Data generated <b class="mono">'+dateFmt(gen)+'</b> your local time ('
+ +liveAgeText(gen)+') · '+originTxt+' · auto-refreshes every hour'
+ +(LIVE.nextCheck?' · next check ~'+timeFmt(LIVE.nextCheck):"")
+ +(LIVE.error?' · <span style="color:var(--amber)">last refresh failed: '+esc(LIVE.error)+'</span>':"")
+ +'<br>Sources: '+srcLine+'</p>'
+ +'<p class="small" style="border:1px solid var(--amber);padding:8px 10px;color:var(--amber)">⚠️ '
+ +'Claimed ransomware victims are <b>unverified claims from leak sites</b> (ransomware.live) — not confirmed breaches. '
+ +'Country is the victim country as reported; globe arcs toward India are schematic direction only.</p>'
+ +'<div class="row" style="align-items:stretch;margin:12px 0">'
+ +stat("Claimed victims · 24h",t.victims_24h,"unverified leak-site claims","var(--red)")
+ +stat("Claimed victims · 7 days",t.victims_7d,"unverified leak-site claims","var(--mag)")
+ +stat("Botnet C2 online",t.c2_online,"of "+num(liveNum(t.c2_total))+" tracked (Feodo)","var(--amber)")
+ +stat("CISA KEV added · 7 days",t.kev_7d,num(liveNum(t.kev_14d))+" in 14 days","var(--cyan)")
+ +'</div><div class="grid g3">'
+ +'<div><h3>Top attacked countries (7d victims + C2)</h3><div class="list">'
+ +(top.length?top.map(c=>'<div class="li"><div class="grow"><b>'+esc(c.name)+'</b> <span class="dim mono small">'+esc(c.code)+'</span>'
+   +'<div style="height:6px;background:rgba(255,255,255,.08);margin-top:4px"><div style="height:6px;width:'
+   +Math.max(3,Math.round(liveNum(c.total)/maxTop*100))+'%;background:linear-gradient(90deg,var(--mag),var(--red))"></div></div>'
+   +'<div class="dim small">'+num(liveNum(c.victims))+' claimed victims · '+num(liveNum(c.c2))+' C2 online</div></div>'
+   +'<b class="orb" style="color:var(--mag)">'+num(liveNum(c.total))+'</b></div>').join("")
+  :'<p class="muted small">No country data in this snapshot.</p>')
+ +'</div></div>'
+ +'<div><h3>Recent claimed victims (unverified)</h3><div class="list">'
+ +((d.recent_victims||[]).length?d.recent_victims.slice(0,8).map(v=>'<div class="li"><div class="grow"><b>'
+   +esc(v.victim)+'</b><div class="muted small">claimed by '+esc(v.group)+' · '+esc(v.country_name||v.country)
+   +(v.activity?' · '+esc(v.activity):"")+'</div><div class="dim small mono">'+esc(v.date)+'</div></div></div>').join("")
+  :'<p class="muted small">Victim feed unavailable in this snapshot.</p>')
+ +'</div></div>'
+ +'<div><h3>New exploited vulns (CISA KEV)</h3><div class="list">'
+ +((d.kev_recent||[]).length?d.kev_recent.slice(0,6).map(k=>'<div class="li"><div class="grow"><b class="mono">'
+   +esc(k.cve)+'</b><div class="muted small">'+esc(k.vendor)+' '+esc(k.product)+'</div>'
+   +'<div class="dim small mono">added '+esc(k.date_added)
+   +(k.ransomware_use&&k.ransomware_use!=="Unknown"?' · ransomware use: '+esc(k.ransomware_use):"")
+   +'</div></div></div>').join("")
+  :'<p class="muted small">No KEV additions in the last 14 days in this snapshot.</p>')
+ +'</div>'
+ +(d.c2_by_malware&&Object.keys(d.c2_by_malware).length
+   ?'<p class="muted small" style="margin-top:10px">Online C2 by malware: '
+    +Object.entries(d.c2_by_malware).slice(0,6).map(([m,n])=>esc(m)+' <b class="mono">'+num(liveNum(n))+'</b>').join(" · ")+'</p>':"")
+ +'</div></div>'
+ +'<p class="dim small" style="margin-top:12px">Attribution: <a href="https://www.ransomware.live/" target="_blank" rel="noopener noreferrer">ransomware.live</a>'
+ +' · <a href="https://feodotracker.abuse.ch/" target="_blank" rel="noopener noreferrer">abuse.ch Feodo Tracker</a>'
+ +' · <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV catalog</a>'
+ +' (public domain). Updated hourly by GitHub Actions into <span class="mono">data/live-attacks.json</span>; '
+ +'this app fetches only that same-origin file — your imported data is never sent anywhere.</p></section>';
+}
+
 /* ---------- 5. Page: Command Center ---------- */
 function kpi(label,val,sub,data,color,ic){
  return '<section class="panel kpi"><div class="k-label"><span>'+label+'</span><span style="color:'+color+'">'+icon(ic,18)+'</span></div>'+
@@ -662,14 +781,20 @@ function pageCommand(){
  +'<p class="muted small" style="margin:10px 0 0">Score = 100 minus penalties below. '+open+' incident(s) open. Resolve incidents and review holds to raise it.</p></div></div>'
  +sec.parts.map(p=>'<div class="factor"><span>'+esc(p.label)+'<br><span class="dim small">'+esc(p.detail)+'</span></span><b class="mono" style="color:'+(p.points<0?"var(--red)":"var(--green)")+'">'+(p.points>0?"+":"")+p.points+'</b></div>').join("")
  +'</section>'
- +'<section class="panel"><h2>'+icon("eye")+' Earth — dataset origin: Europe <span class="pill c">schematic arcs</span></h2>'
- +'<canvas id="globe" class="viz" height="300" aria-label="Rotating dotted-landmass globe with Europe highlighted; arcs are schematic because the dataset has no locations"></canvas>'
- +'<div class="legend"><span><span class="dot" style="background:var(--amber)"></span>Europe (ULB dataset origin)</span><span><span class="dot" style="background:var(--mag)"></span>Flagged-fraud markers (schematic — dataset has no geo)</span></div></section>'
+ +'<section class="panel"><h2>'+icon("globe")+' Earth — live attacks + ULB origin <span class="pill c">hourly</span></h2>'
+ +'<div class="tabs" role="group" aria-label="Globe layer">'
+ +[["both","Both layers"],["live","Live attacks"],["ulb","ULB dataset"]].map(([v,l])=>'<button class="tab '+(LIVE.layer===v?"on":"")+'" data-act="live-layer" data-id="'+v+'" aria-pressed="'+(LIVE.layer===v)+'">'+l+'</button>').join("")
+ +'</div>'
+ +'<canvas id="globe" class="viz" height="300" aria-label="Rotating dotted-landmass globe. Live layer: pulsing markers at country centroids sized by claimed victims plus botnet C2, schematic arcs toward India. ULB layer: Europe highlighted, dataset has no geo locations"></canvas>'
+ +'<div class="legend">'
+ +(LIVE.layer!=="ulb"?'<span><span class="dot" style="background:var(--red)"></span>Live: claimed victims (7d) + C2 by country — arcs to India schematic</span>':"")
+ +(LIVE.layer!=="live"?'<span><span class="dot" style="background:var(--amber)"></span>Europe (ULB dataset origin)</span><span><span class="dot" style="background:var(--mag)"></span>Flagged-fraud markers (schematic — dataset has no geo)</span>':"")
+ +'</div></section>'
  +'<section class="panel"><h2>'+icon("activity")+' Event feed</h2><div class="list">'
  +(S.events.length?S.events.slice(0,9).map(e=>'<div class="li"><span class="feed-dot" style="color:var(--'+({r:"red",a:"amber",g:"green",c:"cyan"}[e.level])+');background:currentColor"></span><div class="grow"><div>'+esc(e.msg)+'</div><div class="dim small mono">'+timeFmt(e.time)+' · '+esc(e.type)+'</div></div></div>').join("")
    :'<p class="muted">No events yet. Restore the ULB dataset or import data in Settings / Fraud Detector.</p>')
  +'</div><div class="row" style="margin-top:12px"><button class="btn sm" data-nav="fraud">Dataset replay</button><button class="btn sm ghost" data-nav="reports">Full-dataset report</button></div></section>'
- +'</div><div class="grid g3" style="margin-top:16px">'
+ +'</div>'+livePanelHTML()+'<div class="grid g3" style="margin-top:16px">'
  +'<section class="panel"><h2>'+icon("chart")+' Fraud rate by elapsed hour (full data)</h2>'+bars(ULB_FULL.hours.map(v=>Math.round(v*100)),["00 elapsed","12 elapsed","23 elapsed"],"#00e5ff",160)
  +'<p class="muted small">Full 284,807 rows. Bars = fraud rate ×100 (peak 1.713% at elapsed 02:00). Exact clock start is unpublished, so hours are elapsed-time hours.</p></section>'
  +'<section class="panel"><h2>'+icon("alert")+' Engine verdict mix (workspace)</h2>'+donut(verdictMix)
@@ -780,11 +905,13 @@ function drawGlobe(){
    const x=Math.cos(la)*Math.sin(lo),y=Math.sin(la),z=Math.cos(la)*Math.cos(lo);
    if(z<=0.03)return;
    const day=Math.max(0,x*sun.x+y*sun.y+z*sun.z);
-   const px=CX+x*R,py=CY-y*R,sz=(d[2]?2.1:1.7)*(0.55+z*0.6);
-   ctx.fillStyle=d[2]?"rgba(255,179,0,"+(0.35+day*0.65)+")"
+   const eu=d[2]&&LIVE.layer!=="live";
+   const px=CX+x*R,py=CY-y*R,sz=(eu?2.1:1.7)*(0.55+z*0.6);
+   ctx.fillStyle=eu?"rgba(255,179,0,"+(0.35+day*0.65)+")"
      :"rgba("+(90+Math.round(day*90))+","+(210+Math.round(day*40))+","+(235)+","+(0.16+day*0.8)+")";
    ctx.beginPath();ctx.arc(px,py,sz,0,7);ctx.fill();});
-  // schematic arcs into Brussels + pulsing Europe markers
+  // ULB layer: schematic arcs into Brussels + pulsing Europe markers
+  if(LIVE.layer!=="live"){
   const hub=proj(50.8,4.4);
   markers.forEach((m,i)=>{
    const p=proj(m[0],m[1]);if(p.z<=0.05)return;
@@ -799,6 +926,35 @@ function drawGlobe(){
    const pulse=reduced?4:3.4+Math.sin(t*3+i)*1.3;
    ctx.beginPath();ctx.arc(p.x,p.y,pulse+3.5,0,7);ctx.fillStyle="rgba(255,179,0,0.18)";ctx.fill();
    ctx.beginPath();ctx.arc(p.x,p.y,pulse,0,7);ctx.fillStyle=i===0?"#ffffff":"#ffb300";ctx.fill();});
+  ctx.shadowBlur=0;
+  }
+  // Live layer: country-centroid markers sized by claimed victims
+  // (7d) + online botnet C2, schematic arcs toward India (HQ).
+  if(LIVE.layer!=="ulb"&&liveValid(LIVE.data)){
+   const india=proj(21.1,78.4);
+   const rows=(LIVE.data.by_country||[]).filter(c=>c&&c.lat!==null&&c.lat!==undefined
+     &&isFinite(Number(c.lat))&&isFinite(Number(c.lon))&&liveNum(c.total)>0).slice(0,40);
+   const maxT=Math.max(1,...rows.map(c=>liveNum(c.total)));
+   rows.forEach((c,i)=>{
+    const p=proj(Number(c.lat),Number(c.lon));if(p.z<=0.05)return;
+    if(i<12&&c.code!=="IN"&&india.z>0.05){
+     const mx=(p.x+india.x)/2,my=(p.y+india.y)/2-R*0.30;
+     ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(mx,my,india.x,india.y);
+     ctx.strokeStyle="rgba(255,60,80,0.55)";ctx.lineWidth=1.3;
+     ctx.setLineDash([4,7]);ctx.lineDashOffset=reduced?0:-t*50;ctx.stroke();ctx.setLineDash([]);
+     const u=reduced?0.5:(t*0.18+i*0.13)%1;
+     const qx=(1-u)*(1-u)*p.x+2*(1-u)*u*mx+u*u*india.x,qy=(1-u)*(1-u)*p.y+2*(1-u)*u*my+u*u*india.y;
+     ctx.beginPath();ctx.arc(qx,qy,2.2,0,7);ctx.fillStyle="#ff3c50";ctx.fill();}
+    const base=2.4+5.2*Math.sqrt(liveNum(c.total)/maxT);
+    const pulse=reduced?base:base+Math.sin(t*3+i*1.7)*0.9;
+    ctx.beginPath();ctx.arc(p.x,p.y,pulse+4,0,7);ctx.fillStyle="rgba(255,60,80,0.16)";ctx.fill();
+    ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.6,pulse),0,7);
+    ctx.fillStyle=c.code==="IN"?"#00ff9d":"rgba(255,60,80,0.92)";ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,0.65)";ctx.lineWidth=0.8;ctx.stroke();});
+   if(india.z>0.05){const pulse=reduced?4:3.6+Math.sin(t*3)*1.1;
+    ctx.beginPath();ctx.arc(india.x,india.y,pulse+5,0,7);ctx.fillStyle="rgba(0,255,157,0.18)";ctx.fill();
+    ctx.beginPath();ctx.arc(india.x,india.y,pulse,0,7);ctx.fillStyle="#ffffff";ctx.fill();}
+  }
   // rim
   ctx.beginPath();ctx.arc(CX,CY,R,0,7);
   ctx.strokeStyle="rgba(0,229,255,0.55)";ctx.lineWidth=1.6;ctx.stroke();
@@ -1333,7 +1489,7 @@ function pageSettings(){
  +'<div><label>Stuffing: accounts<input type="number" id="stuffN" value="'+(s.stuffingThreshold||4)+'" min="2" max="50" style="width:100%"></label></div></div>'
  +'<button class="btn primary" data-act="thresholds-save" style="width:100%;margin-top:14px">Apply thresholds</button>'
  +'<h2 style="margin-top:22px">'+icon("download")+' Workspace backup & data</h2>'
- +'<p class="muted small">Data mode: <b style="color:var(--cyan)">'+badgeText()+'</b>. Everything (customers, transactions, logins, incidents, rules, lists, histories, settings, audit) is saved in localStorage in this browser and survives reloads. Nothing is uploaded anywhere.</p>'
+ +'<p class="muted small">Data mode: <b style="color:var(--cyan)">'+badgeText()+'</b>. Everything (customers, transactions, logins, incidents, rules, lists, histories, settings, audit) is saved in localStorage in this browser and survives reloads. Your data is never uploaded or sent anywhere — the app only fetches this site\'s own hourly <span class="mono">data/live-attacks.json</span> for the globe\'s live-attack layer (plus Google Fonts).</p>'
  +'<div class="row"><button class="btn primary sm" data-act="backup-export">'+icon("download",15)+' Export backup JSON</button>'
  +'<label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">Import backup JSON<input type="file" id="backupFile" accept=".json" aria-label="Import workspace backup JSON" style="display:none"></label></div>'
  +'<p class="muted small" style="margin-top:12px">Restore reloads the real ULB dataset sample and removes your local changes. Clear empties the workspace completely (no demo seed comes back) — import your own data or restore ULB afterwards.</p>'
@@ -1682,6 +1838,8 @@ document.addEventListener("click",e=>{
   case "menu":$("#side").classList.toggle("open");break;
   case "collapse":S.collapsed=!S.collapsed;render(true);break;
   case "palette":openPalette();break;
+  case "live-refresh":refreshLive(true);break;
+  case "live-layer":LIVE.layer=id;render(true);break;
   case "modal-close":closeModal();break;
   case "sound-toggle":S.sound=!S.sound;audit("Sound "+(S.sound?"enabled":"disabled"));toast(S.sound?"🔊 Sound effects on":"🔇 Sound effects off");render(true);break;
   case "role-set":S.role=id;audit("Switched role to "+id);toast("👤 Now acting as <b>"+id+"</b> (workspace role)");render(true);break;
@@ -2003,9 +2161,9 @@ function liveTick(){
 }
 
 /* ---------- 22. Boot ---------- */
-initState();const restored=loadState();if(restored)audit('Restored saved v3 workspace from this browser');render();
+initState();const restored=loadState();if(restored)audit('Restored saved v3 workspace from this browser');render();liveInit();
 (function boot(){
- const lines=["> AEGIS core v3 — real anonymised ULB dataset, local-only","> Loading 4,000-row enriched sample (492 fraud = 12.3% vs 0.173% full data)… OK",
+ const lines=["> AEGIS core v3 — real anonymised ULB dataset + hourly live-attack layer","> Loading 4,000-row enriched sample (492 fraud = 12.3% vs 0.173% full data)… OK",
   "> Fraud engine + dataset rule ready (REPORT.md evaluated on 284,807 rows)","> Login guard ready (import login events — ULB data has none)",
   "> Phishing checker armed (links never opened)","> "+badgeText()];
  const log=$("#bootLog"),fill=$("#bootFill");let i=0;
