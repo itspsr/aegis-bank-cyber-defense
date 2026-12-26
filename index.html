@@ -168,12 +168,12 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}#ticker span{animation:none;padding-left:0}}
 @media print{#side,#topbar,#toasts,footer,.no-print{display:none!important}body{background:#fff;color:#000}main{padding:0}.panel{border-color:#999;background:#fff;color:#000;clip-path:none}}
 /* Login screen (futuristic) + demo watermark */
-#loginScreen{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;padding:20px;overflow-y:auto;background:radial-gradient(900px 600px at 50% -10%,rgba(0,229,255,.16),transparent 60%),radial-gradient(700px 500px at 90% 110%,rgba(255,46,166,.14),transparent 60%),#01030a}
+#loginScreen{position:fixed;inset:0;z-index:400;display:none;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto;overflow-x:hidden;background:radial-gradient(900px 600px at 50% -10%,rgba(0,229,255,.16),transparent 60%),radial-gradient(700px 500px at 90% 110%,rgba(255,46,166,.14),transparent 60%),#01030a}
 #loginScreen.open{display:flex}
 #loginScreen::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:linear-gradient(rgba(0,229,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.07) 1px,transparent 1px);background-size:38px 38px;mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 85%)}
 #loginScreen .radar{position:absolute;width:min(720px,120vw);aspect-ratio:1;border-radius:50%;border:1px solid rgba(0,229,255,.22);background:conic-gradient(from 0deg,rgba(0,229,255,.20),transparent 70deg),repeating-radial-gradient(circle,transparent 0 89px,rgba(0,229,255,.10) 90px 91px);animation:radarSpin 9s linear infinite;pointer-events:none}
 @keyframes radarSpin{to{transform:rotate(360deg)}}
-#loginCard{position:relative;width:min(460px,100%);background:rgba(6,16,38,.86);backdrop-filter:blur(16px);border:1px solid var(--cyan);box-shadow:0 0 42px rgba(0,229,255,.30);padding:28px;clip-path:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);text-align:left}
+#loginCard{position:relative;width:min(460px,100%);margin:auto;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:rgba(6,16,38,.86);backdrop-filter:blur(16px);border:1px solid var(--cyan);box-shadow:0 0 42px rgba(0,229,255,.30);padding:28px;clip-path:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);text-align:left}
 #loginCard .boot-logo,#loginCard .boot-sub{text-align:center}
 #loginCard.shake{animation:lockShake .45s}
 #loginCard input[type=text],#loginCard input[type=password]{background:rgba(2,10,26,.85);border:1px solid var(--line);padding:9px 11px;min-height:40px;border-radius:3px}
@@ -184,6 +184,8 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 #demoWatermark{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
 #demoWatermark span{font-family:Orbitron;font-weight:900;font-size:clamp(54px,13vw,150px);letter-spacing:.18em;color:transparent;-webkit-text-stroke:2px rgba(255,179,0,.20);transform:rotate(-24deg);white-space:nowrap}
 body.demo-mode #topbar{border-bottom-color:var(--amber)}
+@media(max-height:820px){#loginScreen{padding:12px}#loginCard{padding:18px;max-height:calc(100dvh - 24px)}#loginCard .boot-logo{font-size:32px!important}#loginCard .boot-sub{font-size:12px;margin-bottom:4px}.login-demo{padding:10px;margin-top:12px}.login-setup{padding:10px;margin-top:12px}.login-sep{margin:12px 0 8px}#loginCard input[type=text],#loginCard input[type=password]{min-height:36px;padding:7px 10px}}
+@media(max-height:560px){#loginCard .boot-logo{font-size:26px!important}.login-demo p{display:none}}
 /* PIN lock screen */
 #lockScreen{position:fixed;inset:0;z-index:300;background:#01030a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
 #lockScreen.open{display:flex}
@@ -783,10 +785,10 @@ function beep(freq){if(!S||!S.sound)return;try{audioCtx=audioCtx||new (window.Au
 function openModal(html){const w=$("#modalWrap");w.innerHTML='<div class="modal">'+html+'</div>';w.classList.add("open");
  const f=w.querySelector("input,textarea,button");if(f)f.focus();}
 function closeModal(){const w=$("#modalWrap");w.classList.remove("open");w.innerHTML="";}
-function download(name,content,type){if(typeof exportAllowed==="function"&&!exportAllowed("downloads"))return;
+function download(name,content,type){if(typeof exportAllowed==="function"&&!exportAllowed("downloads"))return false;
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);return true;}
 /* CSV formula-injection guard: cells starting with = + - @ TAB CR are
    prefixed with a single quote so spreadsheets treat them as text. */
 const csvCell=v=>{let t=String(v??"");if(/^[=+\-@\t\r]/.test(t))t="'"+t;
@@ -2086,12 +2088,13 @@ function generateIncidentDraft(){
   "","Regards,","[Name, designation, organisation]");
  return lines.join("\n");}
 function exportBlockRules(mode){
+ if(!exportAllowed("firewall rule exports"))return false;
  if(!guard("Analyst","export firewall rules"))return false;
  if(!S.ui.blAuth){
   toast("⛔ Tick the authorisation checkbox first — rules are only for a server you own or are authorised to administer.","crit");
   audit("Denied: firewall rule export without authorisation checkbox");render(true);return false;}
  const gen=generateBlockRules(S.ui.blFormat,S.ui.blTarget);
- if(mode==="download"){download(gen.filename,gen.text,"text/plain");}
+ if(mode==="download"){if(!download(gen.filename,gen.text,"text/plain"))return false;}
  else{
   const done=()=>toast("📋 "+BL_FORMATS[gen.format].label+" rules copied ("+gen.included.length+" entries)","ok");
   if(navigator.clipboard&&navigator.clipboard.writeText)
@@ -2483,6 +2486,7 @@ function intelResultHTML(r){
  return '<p class="muted small">'+esc(r.note||"Nothing to show.")+'</p>';
 }
 function intelExport(kind){
+ if(!exportAllowed("threat-intel indicator exports"))return false;
  const intel=intelData();
  const rows=Object.entries(intel.ip_index||{}).slice(0,5000)
   .map(([ip,codes])=>({indicator:ip,type:"ip",
@@ -2490,17 +2494,19 @@ function intelExport(kind){
  const phish=((intel.phishing||{}).sample_defanged||[])
   .map(u=>({indicator:u,type:"phishing-url-defanged",sources:"Phishing.Database"}));
  const all=[...rows,...phish];
- if(kind==="csv")download("aegis-indicators.csv",
+ let ok=false;
+ if(kind==="csv")ok=download("aegis-indicators.csv",
   "indicator,type,sources\n"+all.map(r=>[r.indicator,r.type,r.sources].map(csvCell).join(",")).join("\n"),"text/csv");
- else if(kind==="json")download("aegis-indicators.json",
+ else if(kind==="json")ok=download("aegis-indicators.json",
   JSON.stringify({generated_at:new Date().toISOString(),
    note:"Phishing URLs defanged. Verify before blocking.",indicators:all},null,1),"application/json");
- else download("aegis-indicators-stix.json",JSON.stringify({type:"bundle",
+ else ok=download("aegis-indicators-stix.json",JSON.stringify({type:"bundle",
   id:"bundle--aegis-"+Date.now(),objects:all.map((r,i)=>({type:"indicator",
    id:"indicator--aegis-"+i,name:r.indicator,indicator_types:["malicious-activity"],
    pattern:r.type==="ip"?"[ipv4-addr:value = '"+r.indicator+"']":"[url:value = '"+r.indicator+"']",
    description:r.sources}))},null,1),"application/json");
- audit("Exported threat-intel indicators ("+kind+", "+all.length+" rows)");}
+ if(ok)audit("Exported threat-intel indicators ("+kind+", "+all.length+" rows)");
+ return ok;}
 
 
 /* ---------- 16c. Top-20 upgrade (India, SOC tools, ML, PWA) ----------
@@ -3299,10 +3305,10 @@ function handleTop20(act,id,el){ensure20();const u=S.ui;const val=s=>{const n=$(
   case "bulk-run":{u.bulkText=val("#bulkInput");const r=bulkLookup(u.bulkText);
    u.bulkRows=r.rows;u.bulkTotal=r.total;
    audit("Bulk lookup: "+r.rows.length+" indicator(s) checked locally");render(true);return true;}
-  case "bulk-export":{if(!guard("Analyst","export bulk results"))return true;
-   download("aegis-bulk-lookup.csv","indicator,type,verdict,score,sources\n"
-    +(u.bulkRows||[]).map(r=>[r.indicator,r.type,r.verdict,r.score,r.sources].map(csvCell).join(",")).join("\n"),"text/csv");
-   audit("Exported bulk lookup CSV");return true;}
+  case "bulk-export":{if(!exportAllowed("bulk lookup exports"))return true;
+   if(download("aegis-bulk-lookup.csv","indicator,type,verdict,score,sources\n"
+    +(u.bulkRows||[]).map(r=>[r.indicator,r.type,r.verdict,r.score,r.sources].map(csvCell).join(",")).join("\n"),"text/csv"))
+    audit("Exported bulk lookup CSV");return true;}
   case "playbook-sel":u.playbook=id;render(true);return true;
   case "playbook-copy":{const pb=PLAYBOOKS[u.playbook];
    copy20(pb.title+" playbook\n"+pb.steps.map((s,i)=>(i+1)+". "+s).join("\n"),"Playbook copied");
@@ -3315,8 +3321,9 @@ function handleTop20(act,id,el){ensure20();const u=S.ui;const val=s=>{const n=$(
    const r=sigmaYara(u.ruleInd,u.ruleType);
    u.ruleOut=r.error?("⚠️ "+r.error):("--- Sigma ---\n"+r.sigma+"\n\n--- YARA ---\n"+r.yara);
    audit("Generated Sigma/YARA rule for "+defangText(u.ruleInd.slice(0,80)));render(true);return true;}
-  case "rule-copy":copy20(u.ruleOut,"Rules copied");return true;
-  case "rule-download":download("aegis-detection-rule.yml",u.ruleOut,"text/yaml");
+  case "rule-copy":if(exportAllowed("detection rule exports"))copy20(u.ruleOut,"Rules copied");return true;
+  case "rule-download":if(exportAllowed("detection rule exports")
+    &&download("aegis-detection-rule.yml",u.ruleOut,"text/yaml"))
    audit("Downloaded Sigma/YARA rule");return true;
   case "pwd-check":{const input=$("#pwdInput");const pwd=input?input.value:"";
    if(!pwd){toast("Enter a password to check","crit");return true;}
@@ -3340,10 +3347,10 @@ function handleTop20(act,id,el){ensure20();const u=S.ui;const val=s=>{const n=$(
    u.typoRows=typosquats(u.typoInput).map(d=>({domain:d,hit:domains.has(d)}));
    audit("Typosquat generation for "+defangText(u.typoInput)+": "+u.typoRows.length
     +" variants, "+u.typoRows.filter(r=>r.hit).length+" feed hits");render(true);return true;}
-  case "typo-export":{if(!guard("Analyst","export typosquats"))return true;
-   download("aegis-typosquats.csv","domain_defanged,in_phishing_sample\n"
-    +(u.typoRows||[]).map(r=>[defangDomain(r.domain),r.hit?"yes":"no"].map(csvCell).join(",")).join("\n"),"text/csv");
-   audit("Exported typosquat list");return true;}
+  case "typo-export":{if(!exportAllowed("typosquat exports"))return true;
+   if(download("aegis-typosquats.csv","domain_defanged,in_phishing_sample\n"
+    +(u.typoRows||[]).map(r=>[defangDomain(r.domain),r.hit?"yes":"no"].map(csvCell).join(",")).join("\n"),"text/csv"))
+    audit("Exported typosquat list");return true;}
   case "typo-watch":{if(!guard("Analyst","edit the brand watchlist"))return true;
    const b=u.typoInput.trim().toLowerCase();
    if(b&&!S.brands.includes(b))S.brands.push(b);checkBrands(false);markUserData();
@@ -3364,10 +3371,11 @@ function handleTop20(act,id,el){ensure20();const u=S.ui;const val=s=>{const n=$(
    render(true);return true;}
   case "briefing-gen":u.briefing=briefingText();audit("Generated SOC daily briefing");
    render(true);return true;
-  case "briefing-copy":copy20(u.briefing,"Briefing copied");return true;
-  case "briefing-download":download("aegis-soc-briefing.md",u.briefing,"text/markdown");
+  case "briefing-copy":if(exportAllowed("SOC briefing exports"))copy20(u.briefing,"Briefing copied");return true;
+  case "briefing-download":if(exportAllowed("SOC briefing exports")
+    &&download("aegis-soc-briefing.md",u.briefing,"text/markdown"))
    audit("Downloaded SOC briefing");return true;
-  case "briefing-print":window.print();return true;
+  case "briefing-print":if(exportAllowed("SOC briefing exports"))window.print();return true;
   case "mitre-sel":u.mitreSel=id;render(true);return true;
   case "lang-set":S.lang=id==="hi"?"hi":"en";markUserData();
    audit("Language set to "+S.lang);toast(S.lang==="hi"?"🇮🇳 हिन्दी मोड चालू":"🇬🇧 English mode on","ok");
@@ -3483,11 +3491,13 @@ function enterDemoWorkspace(){AUTH.workspaceSnapshot=serializeState();
 function exitDemoWorkspace(){const snap=AUTH.workspaceSnapshot;AUTH.workspaceSnapshot=null;
  if(snap){try{applyState(snap);return;}catch(e){}}
  if(!loadState())initState();}
-function applySession(sess,fresh){AUTH.session=sess;
+function syncDemoChrome(){const demo=isDemo();
+ document.body.classList.toggle("demo-mode",demo);
+ const wm=$("#demoWatermark");if(wm)wm.style.display=demo?"flex":"none";}
+function applySession(sess,fresh){AUTH.session=sess;AUTH.loginMsg="";
  if(sess.role==="Demo")enterDemoWorkspace();
  else{S.role=roleForSession(sess);if(!canAccessPage(S.page))S.page="command";}
- document.body.classList.toggle("demo-mode",sess.role==="Demo");
- const wm=$("#demoWatermark");if(wm)wm.style.display=sess.role==="Demo"?"flex":"none";
+ syncDemoChrome();
  hideLogin();render();
  if(fresh){trackActivity("login","Logged in as "+sess.username+" ("+sess.role+(sess.plan?" · "+sess.plan:"")+")");
   if(sess.role!=="Demo")audit("Login: "+sess.username+" ("+sess.role+(sess.plan?" · "+sess.plan:"")+")");
@@ -3546,14 +3556,13 @@ async function setupAdmin(password,confirm){
   displayName:"Admin (Pratik)",role:"Admin",plan:"Admin"},true);
  applySession(sess,true);
  return {ok:true};}
-function logout(reason){if(!AUTH.session){showLogin();return;}
+function logout(reason){AUTH.loginMsg="";if(!AUTH.session){syncDemoChrome();showLogin();return;}
  const who=AUTH.session.username,wasDemo=isDemo();
  trackActivity("logout","Logged out"+(reason?" ("+reason+")":""));
  if(!wasDemo)audit("Logout: "+who+(reason?" ("+reason+")":""));
  AUTH.store.sessions=AUTH.store.sessions.filter(x=>x.id!==AUTH.session.id);authSave();
  try{localStorage.removeItem(SESSION_TOKEN_KEY);sessionStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
- AUTH.session=null;document.body.classList.remove("demo-mode");
- const wm=$("#demoWatermark");if(wm)wm.style.display="none";
+ AUTH.session=null;AUTH.loginMsg="";syncDemoChrome();
  if(wasDemo)exitDemoWorkspace();
  S.role="Viewer";S.page="command";unlockApp();render();showLogin();
  if(reason)toast("🔒 "+esc(reason),"crit");}
@@ -3576,7 +3585,7 @@ function restoreSession(){authLoad();
  applySession(sess,false);
  if(pinRecord())lockApp("PIN lock is on for this browser");
  return true;}
-function showLogin(){renderLogin();const el=$("#loginScreen");
+function showLogin(){AUTH.loginMsg="";syncDemoChrome();renderLogin();const el=$("#loginScreen");
  if(el)el.classList.add("open");}
 function hideLogin(){const el=$("#loginScreen");if(el)el.classList.remove("open");}
 function renderLogin(){authLoad();const box=$("#loginCard");if(!box)return;
@@ -3588,7 +3597,7 @@ function renderLogin(){authLoad();const box=$("#loginCard");if(!box)return;
  +'<p class="dim small" style="margin:4px 0 10px">'+esc(t("Demo sees read-only demo data only. No imports, exports, settings or admin panel."))+'</p>'
  +'<button class="btn primary" id="demoLoginBtn" style="width:100%">▶ '+esc(t("Login as Demo"))+'</button></div>'
  +'<div class="login-sep"><span>'+esc(t("Admin / local user"))+'</span></div>'
- +'<label>'+esc(t("Username or admin email"))+'<input type="text" id="loginUser" autocomplete="username" placeholder="demo / username / '+ADMIN_EMAIL+'" style="width:100%"></label>'
+ +'<label>'+esc(t("Username or admin email"))+'<input type="text" id="loginUser" autocomplete="username" value="'+ADMIN_EMAIL+'" placeholder="demo / username / '+ADMIN_EMAIL+'" style="width:100%"></label>'
  +'<label style="margin-top:10px">'+esc(t("Password"))
  +'<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="password" id="loginPass" autocomplete="current-password" style="flex:1;min-width:0">'
  +'<button class="btn sm ghost" id="loginShow" type="button" aria-label="Show or hide password">👁</button></span></label>'
@@ -3645,13 +3654,16 @@ function authInit(){authLoad();
  setInterval(checkSessionExpiry,30000);}
 /* Export/download gate: demo and Free plan cannot export (handler-level,
    not just hidden buttons). Admin + Pro can. */
-function exportAllowed(what){if(isDemo()){toast("🔒 DEMO MODE is read-only — "+esc(what||"exports")
+function exportAllowed(what){if(!AUTH.session){toast("🔒 Log in first — exports need an admin/Pro session.","crit");return false;}
+ if(isDemo()){toast("🔒 DEMO MODE is read-only — "+esc(what||"exports")
    +" are disabled. Log in as admin/Pro for full access.","crit");
   trackActivity("denied","Demo tried: "+(what||"export"));return false;}
  if(AUTH.session&&AUTH.session.role==="User"&&AUTH.session.plan!=="Pro"){
   toast("🔒 Exports are a Pro feature. Your plan: Free.","crit");
   trackActivity("denied","Free plan tried: "+(what||"export"));return false;}
  return true;}
+function localDateStr(d){d=d||new Date();const pad=n=>String(n).padStart(2,"0");
+ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
 function accountPanel(){const u=AUTH.session;if(!u)return "";
  return panel20("My account",
   '<div class="factor"><span><b>'+esc(u.displayName)+'</b> <span class="dim mono">'+esc(u.username)+'</span></span>'
@@ -3743,7 +3755,7 @@ function pageAdmin(){if(!isAdminUser())
  +'<div><label>Amount ₹<input type="number" id="admPayAmt" min="1" style="width:100%"></label></div>'
  +'<div><label>Method<select id="admPayMethod" style="width:100%">'
  +["UPI","Card","Bank transfer","Cash","Other"].map(m=>'<option>'+m+'</option>').join("")+'</select></label></div>'
- +'<div><label>Date<input type="date" id="admPayDate" value="'+new Date().toISOString().slice(0,10)+'" style="width:100%"></label></div>'
+ +'<div><label>Date<input type="date" id="admPayDate" value="'+localDateStr()+'" style="width:100%"></label></div>'
  +'<div><label>Status<select id="admPayStatus" style="width:100%">'
  +["Paid","Pending","Failed","Refunded"].map(m=>'<option>'+m+'</option>').join("")+'</select></label></div>'
  +'<div><label>Note<input type="text" id="admPayNote" style="width:100%" placeholder="Pro plan 1 month"></label></div></div>'
@@ -3879,7 +3891,7 @@ function handleAdmin(act,id,el){const val=s=>{const n=$(s);return n?n.value:"";}
    if(!(amount>0)){toast("⛔ Amount must be above ₹0.","crit");return true;}
    AUTH.store.payments.unshift({id:"PAY-"+Date.now().toString(36),
     user:cleanText(user,80),amount,method:val("#admPayMethod"),
-    date:val("#admPayDate")||new Date().toISOString().slice(0,10),
+    date:val("#admPayDate")||localDateStr(),
     status:val("#admPayStatus"),note:cleanText(val("#admPayNote"),160),
     createdAt:Date.now()});
    authSave();audit("Admin added manual payment entry: "+inr(amount)+" from "+user);
@@ -3891,10 +3903,10 @@ function handleAdmin(act,id,el){const val=s=>{const n=$(s);return n?n.value:"";}
   case "adm-pay-export":{if(!admGuard())return true;
    const rows=[["date","user","amount_inr","method","status","note"],
     ...AUTH.store.payments.map(p=>[p.date,p.user,p.amount,p.method,p.status,p.note])];
-   download("aegis-payments-ledger.csv",
-    rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
-   audit("Admin exported payments ledger CSV ("+AUTH.store.payments.length+" entries)");
-   trackActivity("export","Payments ledger CSV");return true;}
+   if(download("aegis-payments-ledger.csv",
+    rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv")){
+    audit("Admin exported payments ledger CSV ("+AUTH.store.payments.length+" entries)");
+    trackActivity("export","Payments ledger CSV");}return true;}
   case "adm-session-kill":{if(!admGuard())return true;
    const isSelf=AUTH.session&&AUTH.session.id===id;
    AUTH.store.sessions=AUTH.store.sessions.filter(s=>s.id!==id);authSave();
@@ -3972,6 +3984,7 @@ function render(keepScroll){
  $("#app").classList.toggle("collapsed",S.collapsed);
  renderSide();renderTop();
  $("#main").innerHTML=PAGE_FN[S.page]();
+ syncDemoChrome();
  $$(".badge").forEach(b=>{b.textContent=badgeText();});
  if(S.page==="command"){drawGlobe();animateCounts();}
  if(S.page==="reports"&&!S.ui.printView)animateCounts();
@@ -4175,8 +4188,9 @@ const LOGIN_TEMPLATE="timestamp,account,ip,device,location,result\n"
 /* ---------- Backup / restore + confirm + CRUD modals ---------- */
 let pendingBackup=null;
 function exportBackup(){
- download("aegis-workspace-backup-v3.json",JSON.stringify(serializeState(),null,2),"application/json");
- audit("Exported workspace backup JSON");toast("⬇ Workspace backup downloaded — keep it private","ok");}
+ if(!exportAllowed("workspace backup exports"))return false;
+ if(!download("aegis-workspace-backup-v3.json",JSON.stringify(serializeState(),null,2),"application/json"))return false;
+ audit("Exported workspace backup JSON");toast("⬇ Workspace backup downloaded — keep it private","ok");return true;}
 function openConfirm(action,id,message){
  S.ui.confirm={action,id};
  openModal('<h2 class="orb" style="color:var(--amber);margin-bottom:10px">ARE YOU SURE?</h2><p class="muted">'+esc(message)+'</p>'
@@ -4217,14 +4231,16 @@ function recordLog(name,userData){
 }
 /* ---------- 19. Exports ---------- */
 function exportFraudCSV(){
+ if(!exportAllowed("transaction CSV exports"))return false;
  const rows=[["id","elapsed_or_time","customer","channel","amount","currency","beneficiary","city","device","score","verdict","status","dataset_label","source"]];
  S.transactions.forEach(t=>rows.push([t.id,t.elapsed!==undefined?elapsedClock(t.elapsed):new Date(t.time).toISOString(),t.customer,t.channel,t.amount,t.currency||"INR",t.beneficiary,t.city,t.device,t.score,t.verdict,t.status,t.label||"",t.source||""]));
- download("aegis-transactions.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
- audit("Exported transactions CSV");toast("⬇ Transactions CSV downloaded","ok");
+ if(!download("aegis-transactions.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv"))return false;
+ audit("Exported transactions CSV");toast("⬇ Transactions CSV downloaded","ok");return true;
 }
 function exportReportJSON(){
+ if(!exportAllowed("report exports"))return false;
  const d=reportData();
- download("aegis-report.json",JSON.stringify({generated:new Date().toISOString(),
+ if(!download("aegis-report.json",JSON.stringify({generated:new Date().toISOString(),
   dataset:{name:"ULB / Worldline Credit Card Fraud (Sep 2013)",licence:"DbCL-1.0",
    source:"https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud",
    sha256:"76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
@@ -4234,8 +4250,8 @@ function exportReportJSON(){
    hold70:{precisionPct:67.57,recallPct:15.24,tp:75,fp:36,fn:417}},
   workspace:{flagged:d.flagged,held:d.held,heldLabelledFraud:d.heldFraud,heldValueEUR:Math.round(d.heldValue*100)/100,
    incidentsOpen:d.open,incidentsResolved:d.resolved,securityScore:d.score},
-  note:"Real anonymised 2013 dataset. Not connected to any real bank; not for decisions about real people/payments. See REPORT.md."},null,2),"application/json");
- audit("Exported report JSON");toast("⬇ Report JSON downloaded (ULB full-data numbers)","ok");
+  note:"Real anonymised 2013 dataset. Not connected to any real bank; not for decisions about real people/payments. See REPORT.md."},null,2),"application/json"))return false;
+ audit("Exported report JSON");toast("⬇ Report JSON downloaded (ULB full-data numbers)","ok");return true;
 }
 function resetData(){
  if(!guard("Admin","restore the ULB dataset"))return;
@@ -4502,9 +4518,11 @@ document.addEventListener("click",e=>{
   /* reports */
   case "report-mode":S.ui.reportMode=id;render(true);break;
   case "report-print":S.ui.printView=!S.ui.printView;render(true);break;
-  case "report-md":download("AEGIS-ULB-dataset-report.md",ulbReportMarkdown(),"text/markdown");
-    audit("Downloaded ULB dataset report (.md)");toast("⬇ ULB report downloaded","ok");break;
-  case "report-csv":{const d=reportData();
+  case "report-md":if(exportAllowed("report exports")
+     &&download("AEGIS-ULB-dataset-report.md",ulbReportMarkdown(),"text/markdown")){
+     audit("Downloaded ULB dataset report (.md)");toast("⬇ ULB report downloaded","ok");}break;
+  case "report-csv":{if(!exportAllowed("report exports"))break;
+    const d=reportData();
     const rows=[["metric","value"],["dataset","ULB Worldline Sep 2013 (DbCL-1.0)"],["full_rows",284807],["full_fraud",492],
      ["full_fraud_rate_pct",0.173],["full_total_eur",25162590.01],["full_fraud_eur",60127.97],
      ["sample_rows",d.sampleN],["sample_fraud",d.sampleFraud],["sample_enrichment_pct",12.3],
@@ -4512,8 +4530,8 @@ document.addEventListener("click",e=>{
      ["rule_hold70_precision_pct",67.57],["rule_hold70_recall_pct",15.24],
      ["workspace_flagged",d.flagged],["workspace_held",d.held],["held_value_eur",Math.round(d.heldValue*100)/100],
      ["security_score",d.score],["incidents_open",d.open],["incidents_resolved",d.resolved]];
-    download("aegis-report.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
-    audit("Exported report CSV");toast("⬇ Report CSV downloaded","ok");break;}
+    if(download("aegis-report.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv")){
+     audit("Exported report CSV");toast("⬇ Report CSV downloaded","ok");}break;}
   case "report-json":exportReportJSON();break;
   /* academy */
   case "lesson-done":S.ui.lessonsDone[id]=!S.ui.lessonsDone[id];
@@ -4525,11 +4543,13 @@ document.addEventListener("click",e=>{
     toast("🎓 Quiz score: <b>"+score+"/"+QUIZ.length+"</b>",score>=6?"ok":"");render(true);break;}
   case "quiz-reset":S.ui.quizAnswers={};S.ui.quizSubmitted=false;render(true);break;
   /* v2: import templates, CRUD, backup, confirm */
-  case "tx-template":download("aegis-transactions-template.csv",TX_TEMPLATE,"text/csv");
-    audit("Downloaded transactions CSV template");toast("⬇ Sample transactions CSV downloaded","ok");break;
-  case "login-template":download("aegis-login-events-template.csv",LOGIN_TEMPLATE,"text/csv");
-    audit("Downloaded login-events CSV template");toast("⬇ Sample login-events CSV downloaded","ok");break;
-  case "readme-download":download("aegis-readme-limits.txt",
+  case "tx-template":if(exportAllowed("template downloads")
+     &&download("aegis-transactions-template.csv",TX_TEMPLATE,"text/csv")){
+     audit("Downloaded transactions CSV template");toast("⬇ Sample transactions CSV downloaded","ok");}break;
+  case "login-template":if(exportAllowed("template downloads")
+     &&download("aegis-login-events-template.csv",LOGIN_TEMPLATE,"text/csv")){
+     audit("Downloaded login-events CSV template");toast("⬇ Sample login-events CSV downloaded","ok");}break;
+  case "readme-download":if(exportAllowed("README downloads")){if(download("aegis-readme-limits.txt",
     "AEGIS v3 - Bank Cyber Defense Command Center (real anonymised ULB dataset)\n"+
     "Data: ULB / Worldline credit-card fraud dataset, Sep 2013, DbCL-1.0. Full: 284,807 rows, 492 fraud (0.173%).\n"+
     "App sample: enriched 4,000 rows (all 492 fraud + 3,508 legit, seed 42) = 12.3% fraud vs 0.173% full data. Sample rate is NOT the real rate.\n"+
@@ -4540,9 +4560,9 @@ document.addEventListener("click",e=>{
     "LIMITS: defensive/local only. 2013 European PCA-anonymised data (no customer/device/location). Not connected to any real bank;\n"+
     "never scans, contacts or opens links/systems. Never enter real banking credentials/OTP/PIN; do not import real customer PII.\n"+
     "Scores are a transparent teaching rule evaluated in REPORT.md, not a production fraud model.\n"+
-    "In a real fraud emergency in India: call your bank, dial 1930, report at cybercrime.gov.in.\n","text/plain");
-    audit("Downloaded README (limits)");toast("⬇ README downloaded","ok");break;
-  case "backup-export":if(guard("Analyst","export backups"))exportBackup();break;
+    "In a real fraud emergency in India: call your bank, dial 1930, report at cybercrime.gov.in.\n","text/plain")){
+     audit("Downloaded README (limits)");toast("⬇ README downloaded","ok");}}break;
+  case "backup-export":exportBackup();break;
   case "clear-data":if(guard("Admin","clear local data"))
     openConfirm("clear-data","","Clear ALL local AEGIS data (imports, customers, incidents, rules, histories, audit) and leave an EMPTY workspace? No demo seed comes back. Export a backup first if you want to keep it.");break;
   case "confirm-yes":{const c=S.ui.confirm;S.ui.confirm=null;closeModal();if(!c)break;
@@ -4618,15 +4638,15 @@ document.addEventListener("click",e=>{
     audit("Loaded feed into blocklist: "+load.label+" ("+res.added+" added)");
     toast("⛔ "+res.added+" indicator(s) added from "+esc(load.label),"ok");
     render(true);break;}
-  case "intel-export":if(guard("Analyst","export indicators")){intelExport(id);render(true);}break;
+  case "intel-export":if(intelExport(id))render(true);break;
   case "cve-filter":S.ui.cveQ=$("#cveQ").value.trim();render(true);break;
-  case "cve-export":{if(!guard("Analyst","export CVE list"))break;
+  case "cve-export":{if(!exportAllowed("CVE list exports"))break;
     const rows=cvePriorityRows();
-    download("aegis-cve-patch-priority.csv",
+    if(download("aegis-cve-patch-priority.csv",
      "cve,kev,epss,cvss,vendor,product,rank,why\n"
      +rows.map(x=>[x.cve,x.kev?"yes":"",x.epss??"",x.cvss??"",x.vendor||"",
-       x.product||"",x.rank,x.why].map(csvCell).join(",")).join("\n"),"text/csv");
-    audit("Exported CVE patch priority CSV ("+rows.length+" rows)");break;}
+       x.product||"",x.rank,x.why].map(csvCell).join(",")).join("\n"),"text/csv"))
+     audit("Exported CVE patch priority CSV ("+rows.length+" rows)");break;}
   case "breach-filter":S.ui.breachQ=$("#breachQ").value.trim();render(true);break;
   /* blocklist / firewall */
   case "bl-add":{if(!guard("Analyst","edit the blocklist"))break;
@@ -4730,7 +4750,8 @@ document.addEventListener("click",e=>{
   case "bl-download-rules":exportBlockRules("download");break;
   case "bl-report-draft":S.ui.blReportDraft=generateIncidentDraft();
     audit("Generated CERT-In incident report draft (not sent)");render(true);break;
-  case "bl-copy-draft":{const text=S.ui.blReportDraft||generateIncidentDraft();
+  case "bl-copy-draft":{if(!exportAllowed("incident report exports"))break;
+    const text=S.ui.blReportDraft||generateIncidentDraft();
     if(navigator.clipboard&&navigator.clipboard.writeText)
      navigator.clipboard.writeText(text)
       .then(()=>toast("📋 Incident report draft copied — review before sending","ok"))
@@ -4757,12 +4778,13 @@ document.addEventListener("click",e=>{
       +(r.legacy?" ("+r.legacy+" legacy entries migrated with genesis marker)":""))
      :("⛔ Chain BROKEN at entry "+r.at+" of "+r.total+": "+r.reason);
     toast(S.ui.auditVerify,r.ok?"ok":"crit");render(true);});break;
-  case "backup-export-enc":if(guard("Analyst","export encrypted backups"))encryptedExportForm();break;
-  case "backup-export-enc-go":{const p1=$("#encPass1").value,p2=$("#encPass2").value;
+  case "backup-export-enc":if(exportAllowed("encrypted backup exports"))encryptedExportForm();break;
+  case "backup-export-enc-go":{if(!exportAllowed("encrypted backup exports"))break;
+    const p1=$("#encPass1").value,p2=$("#encPass2").value;
     if(p1.length<8){toast("⛔ Passphrase must be at least 8 characters","crit");break;}
     if(p1!==p2){toast("⛔ Passphrases do not match","crit");break;}
     encryptBackup(p1).then(file=>{
-      download("aegis-workspace-backup-encrypted.json",JSON.stringify(file,null,2),"application/json");
+      if(!download("aegis-workspace-backup-encrypted.json",JSON.stringify(file,null,2),"application/json"))return;
       audit("Exported AES-GCM encrypted workspace backup");
       toast("🔐 Encrypted backup downloaded — keep the passphrase safe","ok");
       closeModal();})
