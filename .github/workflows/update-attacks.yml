@@ -1,0 +1,42 @@
+name: Update live cyber-attack data (hourly)
+
+# Fetches public threat feeds (ransomware.live claimed victims,
+# abuse.ch Feodo Tracker botnet C2, CISA KEV) and commits the
+# aggregated data/live-attacks.json, which the static AEGIS app
+# fetches same-origin from GitHub Pages. No API keys, no secrets.
+# Note: GitHub pauses scheduled workflows in public repos after
+# 60 days without repository activity; any push re-enables them.
+
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly at :17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-attacks
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Fetch feeds and rebuild data/live-attacks.json
+        run: python3 tools/update_attacks.py
+
+      - name: Commit only if the data changed
+        run: |
+          if git diff --quiet -- data/live-attacks.json; then
+            echo "No change in data/live-attacks.json; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/live-attacks.json
+          git commit -m "Update live cyber-attack data (hourly feed refresh)"
+          git push
