@@ -10,9 +10,12 @@
      locked down: connect-src 'self' means the page can fetch only its
      own origin (data/live-attacks.json) — no exfiltration endpoint,
      no third-party APIs. Fonts come from Google Fonts only. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.pwnedpasswords.com https://cloudflare-dns.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#02040d">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>AEGIS – Bank Cyber Defense Command Center</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
@@ -633,7 +636,7 @@ function serializeState(){
   sessions:S.sessions,incidents:S.incidents,events:S.events.slice(0,60),audit:S.audit.slice(0,300),
   allowList:S.allowList,blockList:S.blockList,blockIndicators:S.blockIndicators||[],neverBlock:S.neverBlock||[],locks:S.locks,phishHistory:S.phishHistory.slice(0,50),
   logResult:S.logResult,logName:S.logName,logHistory:(S.logHistory||[]).slice(0,20),rules:S.rules,
-  health:S.health,stats:S.stats,quizBest:S.quizBest,
+  health:S.health,stats:S.stats,quizBest:S.quizBest,lang:S.lang||"en",brands:S.brands||[],brandSeen:S.brandSeen||{},watchlist:S.watchlist||[],watchSeen:S.watchSeen||{},alerts:(S.alerts||[]).slice(0,100),playbookTicks:S.playbookTicks||{},hashBlocklist:S.hashBlocklist||[],
   academy:{lessonsDone:S.ui.lessonsDone,quizAnswers:S.ui.quizAnswers,quizSubmitted:S.ui.quizSubmitted},
   seq:{tx:txSeq,inc:incSeq,evt:evtSeq}};}
 function saveState(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{
@@ -643,7 +646,7 @@ function applyState(d){
  if(!d||d.app!=="AEGIS"||d.version!==3)throw new Error("Not an AEGIS v3 state");
  ["customers","transactions","logins","incidents","rules","allowList","blockList","audit"].forEach(k=>{
   if(!Array.isArray(d[k]))throw new Error("Missing "+k);});
- initState({role:d.role,theme:d.theme,sound:d.sound,mode:d.mode==="empty"?"empty":"ulb"});
+ initState({role:d.role,theme:d.theme,sound:d.sound,lang:d.lang,mode:d.mode==="empty"?"empty":"ulb"});
  Object.assign(S,{hasUserData:!!d.hasUserData,collapsed:!!d.collapsed,settings:Object.assign(S.settings,d.settings||{}),
   customers:d.customers,logins:d.logins,sessions:d.sessions||[],incidents:d.incidents,
   events:d.events||S.events,audit:d.audit,allowList:d.allowList,blockList:d.blockList,
@@ -651,7 +654,7 @@ function applyState(d){
   neverBlock:Array.isArray(d.neverBlock)?d.neverBlock:[],
   locks:d.locks||{},phishHistory:d.phishHistory||[],logResult:d.logResult||null,logName:d.logName||"",
   logHistory:d.logHistory||[],rules:d.rules,health:d.health??S.health,stats:d.stats||S.stats,
-  quizBest:d.quizBest??null,txOverrides:d.txOverrides||{}});
+  quizBest:d.quizBest??null,txOverrides:d.txOverrides||{},lang:d.lang==="hi"?"hi":"en",brands:Array.isArray(d.brands)?d.brands:[],brandSeen:d.brandSeen||{},watchlist:Array.isArray(d.watchlist)?d.watchlist:[],watchSeen:d.watchSeen||{},alerts:Array.isArray(d.alerts)?d.alerts:[],playbookTicks:d.playbookTicks||{},hashBlocklist:Array.isArray(d.hashBlocklist)?d.hashBlocklist:[]});
  // Re-derive dataset rows, then layer user transactions + overrides.
  const dataset=S.mode==="ulb"?loadUlbTransactions():[];
  S.transactions=(d.transactions||[]).concat(dataset);
@@ -670,6 +673,7 @@ function initState(keep){
   settings:{otpAt:40,holdAt:70,lockMinutes:15,bruteThreshold:5,bruteWindowMin:1,stuffingThreshold:4},
   customers:[],transactions:[],logins:[],sessions:[],incidents:[],events:[],audit:[],
   allowList:[],blockList:[],blockIndicators:[],neverBlock:[],locks:{},phishHistory:[],logResult:null,logName:"",logHistory:[],
+   lang:keep.lang||"en",brands:[],brandSeen:{},watchlist:[],watchSeen:{},alerts:[],playbookTicks:{},hashBlocklist:[],
   simLog:[],simRunning:false,txOverrides:{},
   rules:[
    {id:"R1",name:"Very high amount (dataset €)",field:"amount",op:">",value:1000,andFlag:"none",action:"otp",enabled:false,hits:0},
@@ -723,10 +727,10 @@ const PAGES=[["command","Command Center","grid"],["fraud","Fraud Detector","acti
  ["phishing","Phishing Checker","mail"],["logs","Log Analyzer","file"],["simulator","Attack Simulator","zap"],
  ["incidents","Incident Center","alert"],["customers","Customer Profiles","users"],["rules","Rule Builder","sliders"],
  ["reports","Reports","chart"],["academy","Academy","book"],["blocklist","Blocklist / Firewall","wall"],
- ["intel","Threat Intel","globe"],
+ ["intel","Threat Intel","globe"],["tools","SOC Tools","zap"],
  ["settings","Settings & Roles","gear"]];
 const pageTitle=id=>(PAGES.find(p=>p[0]===id)||[])[1]||id;
-function head(title,sub){return '<div class="page-head"><div class="grow"><h1>'+title+'</h1><p>'+sub+'</p></div><span class="badge">'+badgeText()+'</span></div>';}
+function head(title,sub){return '<div class="page-head"><div class="grow"><h1>'+esc(t(title))+'</h1><p>'+sub+'</p></div><span class="badge">'+badgeText()+'</span></div>';}
 function spark(data,color){const w=150,h=38,mx=Math.max(...data),mn=Math.min(...data);
  const pts=data.map((v,i)=>(i/(data.length-1)*w)+","+(h-3-((v-mn)/Math.max(1,mx-mn))*(h-8))).join(" ");
  return '<svg width="100%" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.2"/><polyline points="0,'+h+' '+pts+' '+w+','+h+'" fill="'+color+'" opacity="0.12" stroke="none"/></svg>';}
@@ -798,7 +802,8 @@ function refreshLive(manual){
    try{localStorage.setItem("aegis-live-attacks",
     JSON.stringify({fetched_at:LIVE.fetchedAt,data:d}));}catch(e){}
    if(manual)toast("🌍 Live attack data refreshed — generated "+dateFmt(Date.parse(d.generated_at)),"ok");
-   if(typeof S!=="undefined"&&S&&["command","intel"].includes(S.page))render(true);
+   if(typeof S!=="undefined"&&S){try{checkWatchlist(true);checkBrands(true);}catch(e){}}
+   if(typeof S!=="undefined"&&S&&["command","intel","tools"].includes(S.page))render(true);
    return true;})
   .catch(err=>{LIVE.error=String(err&&err.message||err);
    if(manual)toast("⚠️ Could not refresh live data ("+esc(LIVE.error)+") — showing "+LIVE.origin+" copy","crit");
@@ -2472,9 +2477,877 @@ function intelExport(kind){
    description:r.sources}))},null,1),"application/json");
  audit("Exported threat-intel indicators ("+kind+", "+all.length+" rows)");}
 
+
+/* ---------- 16c. Top-20 upgrade (India, SOC tools, ML, PWA) ----------
+   Defensive only. Local analysis except two explicit, user-triggered
+   lookups: HIBP Pwned Passwords k-anonymity (5-char SHA-1 prefix only)
+   and Cloudflare DNS-over-HTTPS TXT/MX for a domain the user enters.
+   Phishing domains are always shown defanged and never fetched. */
+const HI={"Command Center":"कमांड सेंटर","Fraud Detector":"फ्रॉड डिटेक्टर","Login Guard":"लॉगिन गार्ड",
+"Phishing Checker":"फिशिंग चेकर","Log Analyzer":"लॉग विश्लेषक","Attack Simulator":"अटैक सिम्युलेटर",
+"Incident Center":"इंसिडेंट सेंटर","Customer Profiles":"ग्राहक प्रोफ़ाइल","Rule Builder":"रूल बिल्डर",
+"Reports":"रिपोर्ट","Academy":"अकादमी","Blocklist / Firewall":"ब्लॉकलिस्ट / फ़ायरवॉल",
+"Threat Intel":"थ्रेट इंटेल","SOC Tools":"SOC टूल्स","Settings & Roles":"सेटिंग्स और रोल",
+"THREAT INTEL":"थ्रेट इंटेल","SOC TOOLS":"SOC टूल्स","COMMAND CENTER":"कमांड सेंटर",
+"FRAUD DETECTOR":"फ्रॉड डिटेक्टर","LOGIN GUARD":"लॉगिन गार्ड","PHISHING CHECKER":"फिशिंग चेकर",
+"LOG ANALYZER":"लॉग विश्लेषक","ATTACK SIMULATOR":"अटैक सिम्युलेटर","INCIDENT CENTER":"इंसिडेंट सेंटर",
+"CUSTOMER PROFILES":"ग्राहक प्रोफ़ाइल","RULE BUILDER":"रूल बिल्डर","REPORTS":"रिपोर्ट","ACADEMY":"अकादमी",
+"BLOCKLIST / FIREWALL":"ब्लॉकलिस्ट / फ़ायरवॉल","SETTINGS & ROLES":"सेटिंग्स और रोल",
+"India Threat Panel":"भारत थ्रेट पैनल","Brand Watchlist":"ब्रांड वॉचलिस्ट","Bulk Lookup":"बल्क लुकअप",
+"Watchlist Alerts":"वॉचलिस्ट अलर्ट","Threat Trends":"थ्रेट ट्रेंड","UPI QR / UPI ID Checker":"UPI QR / UPI ID चेकर",
+"Password Breach Checker":"पासवर्ड ब्रीच चेकर","Email Header Analyzer":"ईमेल हेडर विश्लेषक",
+"Domain Security Checker":"डोमेन सुरक्षा चेकर","Typosquat Generator":"टाइपोस्क्वैट जनरेटर",
+"File Hash Tool":"फ़ाइल हैश टूल","Asset–CVE Matcher":"एसेट–CVE मैचर","Sigma / YARA Generator":"Sigma / YARA जनरेटर",
+"SOC Daily Briefing":"SOC दैनिक ब्रीफ़िंग","Incident Playbooks (India)":"इंसिडेंट प्लेबुक (भारत)",
+"MITRE ATT&CK Mapping":"MITRE ATT&CK मैपिंग","ML Fraud Model":"ML फ्रॉड मॉडल",
+"Transaction Anomaly Analytics":"लेन-देन विसंगति विश्लेषण","Check":"जाँच करें","Add":"जोड़ें",
+"Remove":"हटाएँ","Export CSV":"CSV निर्यात","Copy":"कॉपी करें","Download":"डाउनलोड","Search":"खोजें",
+"Look up locally":"स्थानीय रूप से देखें","HIGH RISK":"उच्च जोखिम","NOT LISTED":"सूची में नहीं",
+"Language":"भाषा","Install app":"ऐप इंस्टॉल करें","Offline":"ऑफ़लाइन","Alerts":"अलर्ट",
+"Mark all read":"सभी पढ़ा हुआ मानें","Generate":"बनाएँ","Analyse":"विश्लेषण करें"};
+const t=s=>(S&&S.lang==="hi"&&HI[s])?HI[s]:s;
+function ensure20(){if(!S)return;
+ if(!S.lang)S.lang="en";
+ ["brands","watchlist","alerts","hashBlocklist"].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];});
+ if(!S.playbookTicks||typeof S.playbookTicks!=="object")S.playbookTicks={};
+ if(!S.brandSeen||typeof S.brandSeen!=="object")S.brandSeen={};
+ if(!S.watchSeen||typeof S.watchSeen!=="object")S.watchSeen={};
+ const d={bulkText:"",bulkRows:null,brandInput:"",watchInput:"",upiInput:"",upiResult:null,
+  pwdResult:null,headerInput:"",headerResult:null,domainInput:"",dkimSel:"",domainResult:null,
+  typoInput:"",typoRows:null,hashInput:"",hashResult:null,assetInput:"",assetRows:null,
+  ruleInd:"",ruleType:"ip",ruleOut:"",briefing:"",mlThreshold:0.5,playbook:"ransomware",
+  mitreSel:"",toolsMsg:""};
+ Object.entries(d).forEach(([k,v])=>{if(S.ui[k]===undefined)S.ui[k]=v;});}
+const panel20=(title,body,sub)=>'<section class="panel" style="margin-top:16px"><h2>'+esc(t(title))+'</h2>'
+ +(sub?'<p class="muted small">'+sub+'</p>':"")+body+'</section>';
+const defangDomain=d=>String(d||"").replace(/\./g,"[.]");
+function copy20(text,msg){if(navigator.clipboard&&navigator.clipboard.writeText)
+ navigator.clipboard.writeText(text).then(()=>toast("📋 "+esc(msg||"Copied"),"ok"))
+ .catch(()=>toast("⛔ Clipboard blocked — copy manually","crit"));
+ else toast("⛔ Clipboard unavailable — copy manually","crit");}
+
+/* 1. India Threat Panel */
+const INDIA_KEYWORDS=["sbi","hdfc","icici","axisbank","kotak","phonepe","paytm","gpay","googlepay",
+ "upi","kyc","pnb","bob","canara","unionbank","yesbank","idfc","rbl","indusind","federalbank",
+ "bhim","npci","aadhaar","pan-card","incometax","epfo","irctc","amazonpay","mobikwik","freecharge"];
+function indiaData(){const d=LIVE.data||{},intel=intelData();
+ const inCountry=(d.by_country||[]).find(c=>c.code==="IN")||{victims:0,c2:0,total:0};
+ const victims=(d.recent_victims||[]).filter(v=>v.country==="IN");
+ const domains=((intel.phishing||{}).domains||[]);
+ const hits=domains.filter(dom=>INDIA_KEYWORDS.some(k=>dom.includes(k)));
+ const byKw={};hits.forEach(dom=>{const k=INDIA_KEYWORDS.find(k=>dom.includes(k));byKw[k]=(byKw[k]||0)+1;});
+ return {inCountry,victims,hits,byKw,loadedDomains:domains.length,
+  totalDomains:(intel.phishing||{}).total_domains||0};}
+function indiaPanel(){ensure20();const x=indiaData();
+ return panel20("India Threat Panel",
+  '<div class="row" style="align-items:stretch">'
+  +[["Claimed victims · India (7d window)",num(x.inCountry.victims||0),"ransomware.live claims — unverified"],
+    ["Recent India victims listed",num(x.victims.length),"in the loaded recent-victims set"],
+    ["India-brand phishing domains",num(x.hits.length),"in loaded sample of "+num(x.loadedDomains)+" of "+num(x.totalDomains)+" domains"]]
+   .map(([l,v,s])=>'<div class="panel" style="flex:1;min-width:160px;padding:12px"><div class="k-label"><span>'+l+'</span></div><div class="k-val" style="color:var(--amber);font-size:24px">'+v+'</div><div class="k-sub">'+s+'</div></div>').join("")
+  +'</div>'
+  +(x.victims.length?'<h3 style="margin-top:14px">Recent claimed victims — India</h3>'+x.victims.map(v=>
+    '<div class="li"><div class="grow"><b>'+esc(v.victim)+'</b> <span class="dim">claimed by '+esc(v.group)
+    +' · '+esc(v.date)+' · '+esc(v.activity||"")+'</span></div></div>').join("")
+   :'<p class="muted small">No India victims in the loaded recent set (country total above covers the 7-day window).</p>')
+  +'<h3 style="margin-top:14px">Phishing domains impersonating Indian brands (defanged)</h3>'
+  +'<p class="muted small">Keyword match on the loaded phishing-domain sample — cap disclosed: '
+  +num(x.loadedDomains)+' sampled of '+num(x.totalDomains)+' active domains, so this is a floor, not a census. '
+  +'Top keywords: '+esc(Object.entries(x.byKw).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>k+" ×"+v).join(" · ")||"none")+'</p>'
+  +(x.hits.length?x.hits.slice(0,25).map(dom=>'<div class="li"><span class="mono grow">'+esc(defangDomain(dom))+'</span></div>').join("")
+    +(x.hits.length>25?'<p class="dim small">…and '+num(x.hits.length-25)+' more in the loaded sample.</p>':"")
+   :'<p class="muted">No India-brand keyword hits in the loaded sample.</p>')
+  +'<div class="row" style="margin-top:12px;flex-wrap:wrap">'
+  +'<a class="btn sm" href="https://www.cert-in.org.in/" target="_blank" rel="noopener noreferrer">CERT-In</a>'
+  +'<a class="btn sm" href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a>'
+  +'<span class="pill a">Cyber fraud helpline: 1930</span><span class="pill">CERT-In: incident@cert-in.org.in · 1800-11-4949</span>'
+  +'<span class="pill r">In-scope organisations: report to CERT-In within 6 hours</span></div>');}
+
+/* 2. Brand Watchlist */
+function editDist(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>3)return 99;
+ const dp=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
+ for(let j=0;j<=n;j++)dp[0][j]=j;
+ for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)
+  dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+ return dp[m][n];}
+const HOMOGLYPH={"0":"o","1":"l","3":"e","5":"s","rn":"m","vv":"w","cl":"d"};
+function normBrand(s){let x=String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+ Object.entries(HOMOGLYPH).forEach(([k,v])=>{x=x.split(k).join(v);});return x;}
+function brandMatches(brand){const domains=((intelData().phishing||{}).domains||[]);
+ const core=normBrand(String(brand).split(".")[0]);if(core.length<3)return [];
+ const out=[];
+ for(const dom of domains){const label=normBrand(dom.split(".")[0]);
+  const full=normBrand(dom);
+  if(full.includes(core)&&normBrand(dom)!==normBrand(brand))
+   out.push({domain:dom,why:"contains brand string",dist:0});
+  else if(label.length>=3&&editDist(label,core)<=2&&label!==core)
+   out.push({domain:dom,why:"look-alike label (edit distance "+editDist(label,core)+")",dist:editDist(label,core)});}
+ return out.sort((a,b)=>a.dist-b.dist).slice(0,100);}
+function checkBrands(notify){ensure20();let fresh=0;
+ S.brands.forEach(brand=>{const hits=brandMatches(brand).map(h=>h.domain);
+  const seen=new Set(S.brandSeen[brand]||[]);
+  const nw=hits.filter(h=>!seen.has(h));
+  if(nw.length&&seen.size){fresh+=nw.length;
+   S.alerts.unshift({id:"AL-"+Date.now()+"-"+fresh,time:Date.now(),read:false,
+    text:"Brand watch: "+nw.length+" new phishing look-alike(s) for "+brand+" — "+nw.slice(0,3).map(defangDomain).join(", ")});}
+  S.brandSeen[brand]=hits;});
+ if(fresh&&notify)toast("🚨 Brand watch: "+fresh+" new phishing look-alike(s)","crit");
+ return fresh;}
+function brandPanel(){ensure20();const u=S.ui;
+ return panel20("Brand Watchlist",
+  '<p class="muted small">Add your brand/domain — AEGIS fuzzy-matches it against the loaded phishing-domain sample '
+  +'(substring + edit-distance ≤2 + homoglyph normalisation) on every feed refresh and alerts on new look-alikes. '
+  +'Sample cap applies: absence is not proof nobody is impersonating you.</p>'
+  +'<div class="row"><input id="brandInput" placeholder="e.g. bharatbox.cloud or yourbank" value="'+esc(u.brandInput)
+  +'" style="flex:1;min-width:200px" aria-label="Brand or domain to watch">'
+  +'<button class="btn primary" data-act="brand-add">'+t("Add")+'</button></div>'
+  +(S.brands.length?S.brands.map((b,i)=>{const hits=brandMatches(b);
+    return '<div style="margin-top:12px"><div class="li"><b class="grow">'+esc(b)+'</b>'
+    +'<span class="pill '+(hits.length?"r":"g")+'">'+hits.length+' match(es) in loaded sample</span>'
+    +'<button class="btn sm ghost" data-act="brand-remove" data-id="'+i+'">'+t("Remove")+'</button></div>'
+    +hits.slice(0,15).map(h=>'<div class="li"><span class="mono grow">'+esc(defangDomain(h.domain))
+      +'</span><span class="dim small">'+esc(h.why)+'</span></div>').join("")
+    +(hits.length>15?'<p class="dim small">…and '+(hits.length-15)+' more.</p>':"")+'</div>';}).join("")
+   :'<p class="muted">No brands watched yet.</p>'));}
+
+/* 3. UPI QR / UPI ID Checker */
+const UPI_HANDLES=["okhdfcbank","okicici","oksbi","okaxis","paytm","ybl","ibl","axl","apl","upi",
+ "okbizaxis","waicici","wahdfcbank","wasbi","gpay","phonepe","amazonpay","freecharge","mobikwik",
+ "jio","airtel","kotak","barodampay","cnrb","fbl","hdfcbank","icici","sbi","axisbank","pnb"];
+function upiCheck(raw){const text=String(raw||"").trim();const warnings=[],info={};
+ if(!text)return {verdict:"EMPTY",score:0,warnings:["Paste a upi://pay payload or a UPI ID."],info};
+ let pa="",pn="",am="",tn="",cu="";
+ if(/^upi:\/\//i.test(text)){try{const u=new URL(text.replace(/^upi:\/\//i,"https://upi/"));
+   pa=u.searchParams.get("pa")||"";pn=u.searchParams.get("pn")||"";
+   am=u.searchParams.get("am")||"";tn=u.searchParams.get("tn")||"";cu=u.searchParams.get("cu")||"";
+   if(/collect/i.test(text))warnings.push({p:35,text:"Collect-request style payload — money is pulled from you, not sent by you. Banks never ask you to approve a collect request to receive a refund."});
+  }catch(e){warnings.push({p:20,text:"Could not parse this as a UPI payload — treat with caution."});}}
+ else if(/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(text))pa=text;
+ else warnings.push({p:25,text:"This is neither a upi:// payload nor a valid-looking UPI ID (name@handle)."});
+ Object.assign(info,{pa,pn,am,tn,cu});
+ if(pa){const handle=(pa.split("@")[1]||"").toLowerCase();
+  if(handle&&!UPI_HANDLES.some(h=>handle===h||handle.startsWith(h)))
+   warnings.push({p:20,text:"Unrecognised UPI handle @"+handle+" — verify the payee in your banking app before paying."});
+  if(/refund|kyc|verify|support|helpline|customer.?care|reward|cashback|prize|lottery/i.test(pa))
+   warnings.push({p:35,text:"Payee ID contains refund/KYC/support-style words — classic impersonation pattern."});
+  if(pn){const pnNorm=normBrand(pn),paNorm=normBrand(pa.split("@")[0]);
+   if(pnNorm.length>3&&paNorm.length>3&&!paNorm.includes(pnNorm.slice(0,5))&&!pnNorm.includes(paNorm.slice(0,5)))
+    warnings.push({p:15,text:"Payee name (“"+pn+"”) does not resemble the UPI ID (“"+pa+"”) — confirm who you are really paying."});}}
+ if(am&&+am>0)warnings.push({p:20,text:"Amount ₹"+am+" is pre-filled in the QR/link. Scammers pre-fill amounts so you tap Pay without checking — verify the amount yourself."});
+ if(/refund|kyc|verify|otp|pin|prize|lottery|reward|cashback|urgent|blocked|suspend/i.test(tn))
+  warnings.push({p:35,text:"Note field contains pressure/scam keywords: “"+tn+"”. Receiving money never needs OTP, PIN or a payment from you."});
+ if(cu&&cu.toUpperCase()!=="INR")warnings.push({p:15,text:"Currency is "+cu+", not INR — unusual for domestic UPI."});
+ const score=Math.min(100,warnings.reduce((a,w)=>a+w.p,0));
+ return {score,info,warnings,
+  verdict:score>=50?"HIGH RISK — likely scam":score>=25?"SUSPICIOUS — verify before paying"
+   :score>0?"CAUTION — minor flags":"NO RED FLAGS FOUND (not a guarantee of safety)",
+  advice:"Golden rules: receiving money never needs your PIN/OTP; never approve a collect request to get a refund; "
+   +"check the payee name shown by YOUR banking app, not the sender's screenshot; report fraud on 1930 / cybercrime.gov.in."};}
+function upiPanel(){ensure20();const u=S.ui,r=u.upiResult;
+ return panel20("UPI QR / UPI ID Checker",
+  '<p class="muted small">Paste a <span class="mono">upi://pay?…</span> payload (from a QR/link someone sent) or a UPI ID. '
+  +'Parsed locally — the payment link is never opened and no payment app is launched.</p>'
+  +'<textarea id="upiInput" rows="3" style="width:100%" placeholder="upi://pay?pa=…&pn=…&am=…&tn=…  or  name@okhdfcbank" aria-label="UPI payload or ID">'+esc(u.upiInput)+'</textarea>'
+  +'<div class="row" style="margin-top:8px"><button class="btn primary" data-act="upi-check">'+t("Check")+'</button></div>'
+  +(r?'<div style="margin-top:12px"><span class="pill '+(r.score>=50?"r":r.score>=25?"a":"g")+'">'+esc(r.verdict)
+    +' · score '+r.score+'/100</span>'
+    +'<p class="mono small" style="margin-top:8px">pa: '+esc(r.info.pa||"—")+' · pn: '+esc(r.info.pn||"—")
+    +' · am: '+esc(r.info.am||"—")+' · tn: '+esc(r.info.tn||"—")+'</p>'
+    +(r.warnings.length?r.warnings.map(w=>'<div class="li"><span>⚠️ '+esc(w.text)+'</span></div>').join("")
+      :'<p class="muted">No warnings triggered by the local heuristics.</p>')
+    +'<p class="small" style="margin-top:8px">'+esc(r.advice)+'</p></div>':""));}
+
+/* 5. Incident Playbooks (India) */
+const PLAYBOOKS={
+ ransomware:{title:"Ransomware",steps:["Isolate affected systems from the network (do not power off — preserve memory/evidence)",
+  "Identify scope: which servers, backups, and data are encrypted/exfiltrated",
+  "Do NOT pay or contact the group without legal + management + CERT-In guidance",
+  "Report to CERT-In within 6 hours (incident@cert-in.org.in / 1800-11-4949) — in-scope organisations",
+  "Preserve logs, ransom note, wallet/negotiation artefacts; hash evidence files",
+  "Check backups are clean (test-restore in isolation) before any rebuild",
+  "Block C2 indicators at firewall/WAF (use Blocklist module) and hunt for persistence",
+  "Reset credentials for affected/admin accounts; enforce MFA",
+  "Customer/regulatory communication via official channels only (RBI/CSIRT-Fin if a bank)",
+  "Post-incident review: entry vector, patch, segmentation, backup immutability"]},
+ bec:{title:"BEC / Email fraud",steps:["Freeze the fraudulent payment — call the bank immediately to recall/hold",
+  "Report on 1930 + cybercrime.gov.in; preserve full email headers (use Email Header Analyzer)",
+  "Identify look-alike sender domain; block it and search mailboxes for siblings",
+  "Check mailbox rules/forwards on compromised accounts; revoke sessions, reset passwords, MFA",
+  "Verify any pending vendor/bank-detail changes out-of-band on known numbers",
+  "Report to CERT-In within 6 hours if in scope; notify affected customers",
+  "Tighten DMARC/SPF/DKIM and external-sender banners (Domain Security Checker)"]},
+ upi:{title:"UPI fraud (customer)",steps:["Customer calls 1930 immediately (golden hour) and files at cybercrime.gov.in",
+  "Bank: raise chargeback/recall request, freeze beneficiary account if same bank",
+  "Collect UTR, payee UPI ID, screenshots, call/SMS evidence — never ask OTP/PIN",
+  "Check for collect-request / screen-sharing app / fake KYC link pattern",
+  "Warn other customers via official channels about the active scam script",
+  "Report pattern to CERT-In / NPCI channels as applicable; log in Incident Center"]},
+ arrest:{title:"Digital arrest scam",steps:["Reassure the victim: no agency arrests over video call; disconnect the call",
+  "Do not transfer money; if transferred, call 1930 immediately for freeze/recall",
+  "Preserve caller numbers, IDs shown, recordings/screenshots",
+  "File at cybercrime.gov.in (Chakshu for the number) and local police if threatened",
+  "Check device for remote-access apps installed during the call; remove + reset passwords",
+  "Family awareness: share the official advisory; set a family code word"]},
+ phishing:{title:"Phishing breach",steps:["Capture the message + defanged URL (never open it); check Phishing Checker + feed match",
+  "Identify who clicked/paid/shared OTP; force password resets + session revoke",
+  "Block the domain at DNS/proxy/mail gateway; search for sibling domains (Brand Watchlist)",
+  "Report to CERT-In within 6 hours if in scope; takedown request to registrar/host",
+  "Customer warning via official channels only — never with a login link",
+  "Review MFA coverage; move to phishing-resistant MFA for privileged users"]},
+ insider:{title:"Insider misuse",steps:["Preserve evidence first (logs, access records) before confronting anyone",
+  "Suspend the access in question quietly with HR/legal approval",
+  "Scope data accessed/exported; check DLP, USB, personal-email forwarding",
+  "Report to CERT-In within 6 hours if in scope; involve legal/HR for action",
+  "Rotate shared secrets the person knew; review privileged-access recertification",
+  "Close with control fixes: least privilege, dual approval, alerting on bulk export"]}};
+function playbookPanel(){ensure20();const u=S.ui,pb=PLAYBOOKS[u.playbook]||PLAYBOOKS.ransomware;
+ const ticks=S.playbookTicks[u.playbook]||{};
+ return panel20("Incident Playbooks (India)",
+  '<div class="row" style="flex-wrap:wrap">'+Object.entries(PLAYBOOKS).map(([k,v])=>
+   '<button class="btn sm '+(u.playbook===k?"primary":"")+'" data-act="playbook-sel" data-id="'+k+'">'+esc(v.title)+'</button>').join("")
+  +'</div><p class="muted small" style="margin-top:10px">Tick state is saved in this browser. '
+  +'CERT-In 6-hour reporting applies to in-scope organisations; cyber-fraud victims call <b>1930</b> first.</p>'
+  +pb.steps.map((s,i)=>'<label class="li" style="cursor:pointer"><input type="checkbox" data-change="playbook" data-id="'+i+'"'
+    +(ticks[i]?" checked":"")+' style="width:auto"> <span class="grow"'+(ticks[i]?' style="text-decoration:line-through;opacity:.65"':"")
+    +'>'+(i+1)+'. '+esc(s)+'</span></label>').join("")
+  +'<div class="row" style="margin-top:10px"><button class="btn sm" data-act="playbook-copy">'+t("Copy")+' playbook</button>'
+  +'<button class="btn sm" data-act="playbook-print">Print</button>'
+  +'<span class="dim small">'+Object.values(ticks).filter(Boolean).length+' / '+pb.steps.length+' done</span></div>');}
+
+/* 6. Bulk Lookup */
+function bulkLookup(text){const items=String(text||"").split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);
+ const capped=items.slice(0,500);
+ return {total:items.length,rows:capped.map(q=>{const r=intelLookup(q);
+  let verdict="NOT LISTED",sources="",score=0;
+  if(r.type==="ip"&&r.rep){score=r.rep.score;sources=r.rep.hits.map(h=>h.source).join("; ");
+   verdict=score>=70?"HIGH RISK":score>=35?"SUSPICIOUS":score>0?"LISTED":"NOT LISTED";}
+  else if(r.type==="domain"){verdict=r.phishing?"PHISHING FEED HIT":r.breach?"BREACH CATALOGUE":"NOT LISTED";
+   sources=[r.phishing?"Phishing.Database":"",r.breach?"HIBP breach catalogue":""].filter(Boolean).join("; ");
+   score=r.phishing?90:r.breach?40:0;}
+  else if(r.type==="cve"){verdict=r.found?(r.row.kev?"KEV LISTED":"IN CVE WATCH"):"NOT LISTED";
+   sources=r.found?("EPSS "+(r.row.epss!=null?(r.row.epss*100).toFixed(1)+"%":"—")):"";
+   score=r.found?Math.round((r.row.epss||0)*100):0;}
+  else if(r.type==="hash"){verdict="NO HASH FEED";sources="hash feeds need an auth key — see File Hash Tool";}
+  else verdict="UNRECOGNISED";
+  return {indicator:r.type==="domain"||/:\/\//.test(q)?defangText(q):q,type:r.type,verdict,sources,score};})};}
+function bulkPanel(){ensure20();const u=S.ui;
+ return panel20("Bulk Lookup",
+  '<p class="muted small">Paste up to 500 indicators (IP / domain / URL / CVE, mixed, one per line or comma-separated) '
+  +'or upload a .txt/.csv. All lookups are local against the loaded feeds; URLs are defanged in results and exports.</p>'
+  +'<textarea id="bulkInput" rows="5" style="width:100%" placeholder="45.155.204.10&#10;evil-login.example&#10;CVE-2026-125615" aria-label="Indicators, one per line">'+esc(u.bulkText)+'</textarea>'
+  +'<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn primary" data-act="bulk-run">Look up all</button>'
+  +'<label class="btn sm">Upload .txt/.csv <input type="file" id="bulkFile" accept=".txt,.csv" style="display:none"></label>'
+  +(u.bulkRows&&u.bulkRows.length?'<button class="btn sm" data-act="bulk-export">'+t("Export CSV")+'</button>':"")+'</div>'
+  +(u.bulkRows?'<p class="small" style="margin-top:10px">'+u.bulkRows.length+' checked'
+    +(u.bulkTotal>500?' (capped at 500 of '+u.bulkTotal+')':"")+' · '
+    +u.bulkRows.filter(r=>r.score>=70).length+' high-risk · '
+    +u.bulkRows.filter(r=>r.verdict==="NOT LISTED").length+' not listed (≠ safe)</p>'
+    +'<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Indicator</th><th>Type</th><th>Verdict</th><th>Score</th><th>Sources</th></tr></thead><tbody>'
+    +u.bulkRows.slice(0,200).map(r=>'<tr><td class="mono">'+esc(r.indicator)+'</td><td>'+esc(r.type)
+      +'</td><td><span class="pill '+(r.score>=70?"r":r.score>=35?"a":r.score>0?"":"g")+'">'+esc(r.verdict)
+      +'</span></td><td>'+r.score+'</td><td class="small">'+esc(r.sources)+'</td></tr>').join("")
+    +'</tbody></table></div>'+(u.bulkRows.length>200?'<p class="dim small">Showing first 200 — export CSV for all.</p>':""):""));}
+
+/* 7. Watchlist Alerts */
+function watchStatus(q){const r=intelLookup(q);
+ return {found:!!r.found,type:r.type,
+  detail:r.type==="ip"&&r.rep?("score "+r.rep.score+", "+r.rep.hits.length+" list(s)")
+   :r.type==="domain"?(r.phishing?"phishing feed hit":r.breach?"breach catalogue":"not listed")
+   :r.type==="cve"?(r.found?"in CVE watch":"not listed"):""};}
+function checkWatchlist(notify){ensure20();let fresh=0;
+ S.watchlist.forEach(q=>{const st=watchStatus(q);const prev=S.watchSeen[q];
+  if(prev&&!prev.found&&st.found){fresh++;
+   S.alerts.unshift({id:"AL-"+Date.now()+"-"+fresh,time:Date.now(),read:false,
+    text:"Watchlist: "+defangText(q)+" is NOW listed ("+st.detail+")"});}
+  S.watchSeen[q]={found:st.found,detail:st.detail,at:Date.now()};});
+ if(fresh&&notify)toast("🚨 Watchlist: "+fresh+" item(s) newly listed in feeds","crit");
+ return fresh;}
+const unreadAlerts=()=>{ensure20();return S.alerts.filter(a=>!a.read).length;};
+function watchPanel(){ensure20();const u=S.ui;
+ return panel20("Watchlist Alerts",
+  '<p class="muted small">Watch your own IPs/domains/CVEs. On every hourly feed refresh AEGIS compares listing status '
+  +'with the last-seen snapshot — a newly-listed item raises an alert here + a badge in the sidebar.</p>'
+  +'<div class="row"><input id="watchInput" placeholder="IP, domain or CVE to watch" value="'+esc(u.watchInput)
+  +'" style="flex:1;min-width:200px" aria-label="Indicator to watch">'
+  +'<button class="btn primary" data-act="watch-add">Watch</button>'
+  +(S.alerts.some(a=>!a.read)?'<button class="btn sm" data-act="alerts-read">'+t("Mark all read")+'</button>':"")+'</div>'
+  +(S.watchlist.length?S.watchlist.map((q,i)=>{const st=S.watchSeen[q]||watchStatus(q);
+    return '<div class="li"><span class="mono grow">'+esc(defangText(q))+'</span>'
+    +'<span class="pill '+(st.found?"r":"g")+'">'+(st.found?"LISTED":"not listed")+'</span>'
+    +'<span class="dim small">'+esc(st.detail||"")+'</span>'
+    +'<button class="btn sm ghost" data-act="watch-remove" data-id="'+i+'">'+t("Remove")+'</button></div>';}).join("")
+   :'<p class="muted">Nothing watched yet.</p>')
+  +(S.alerts.length?'<h3 style="margin-top:14px">'+t("Alerts")+' ('+unreadAlerts()+' unread)</h3>'
+    +S.alerts.slice(0,20).map(a=>'<div class="li"><span class="grow"'+(a.read?' style="opacity:.6"':"")
+      +'>'+(a.read?"":"🔴 ")+esc(a.text)+'</span><span class="dim small">'+esc(dateFmt(a.time))+'</span></div>').join(""):""));}
+
+/* 8. Threat Trends */
+function trendChart(history,key,label,color){const vals=history.map(h=>+h[key]||0);
+ if(vals.length<2)return '<div class="panel" style="flex:1;min-width:200px;padding:12px"><div class="k-label"><span>'
+  +esc(label)+'</span></div><div class="k-val" style="color:'+color+';font-size:24px">'
+  +num(vals[vals.length-1]||0)+'</div><div class="k-sub">day 1 — chart grows daily</div></div>';
+ return '<div class="panel" style="flex:1;min-width:200px;padding:12px"><div class="k-label"><span>'+esc(label)
+  +'</span></div>'+spark(vals,color)+'<div class="k-sub">latest '+num(vals[vals.length-1])
+  +' · '+history.length+' day(s)</div></div>';}
+function trendsPanel(){const history=Array.isArray(LIVE.data.history)?LIVE.data.history:[];
+ return panel20("Threat Trends",
+  history.length?'<div class="row" style="align-items:stretch;flex-wrap:wrap">'
+   +trendChart(history,"victims_7d","Claimed victims · 7d","var(--red)")
+   +trendChart(history,"phishing_domains","Phishing domains","var(--amber)")
+   +trendChart(history,"kev_7d","KEV added · 7d","var(--mag)")
+   +trendChart(history,"c2_online","Botnet C2 online","var(--cyan)")
+   +trendChart(history,"breaches_30d","Breaches · 30d","var(--green)")
+   +'</div><p class="dim small" style="margin-top:8px">History starts '+esc(history[0].date)
+   +' with real feed values only — no backfilled/invented past data. One entry per day, kept 90 days, '
+   +'written by the hourly updater.</p>'
+  :'<p class="muted">No history in this copy yet — the hourly updater now records one entry per day '
+   +'(victims, phishing domains, KEV, C2, breaches) and the chart grows from real values only.</p>');}
+
+/* 9. Asset–CVE Matcher */
+function assetMatch(text){const lines=String(text||"").split(/\n/).map(s=>s.trim()).filter(Boolean).slice(0,200);
+ const cves=cvePriorityRows();const out=[];
+ lines.forEach(line=>{const parts=line.split(/[,;\t]/).map(s=>s.trim());
+  const name=(parts[0]||"").toLowerCase(),version=parts[1]||"";
+  if(name.length<3)return;
+  const hits=cves.filter(c=>{const prod=((c.vendor||"")+" "+(c.product||"")).toLowerCase();
+   return prod.includes(name)||name.split(/\s+/).filter(w=>w.length>2).every(w=>prod.includes(w));});
+  out.push({asset:parts[0],version,hits});});
+ return out;}
+function assetPanel(){ensure20();const u=S.ui;
+ return panel20("Asset–CVE Matcher",
+  '<p class="muted small">Paste your software inventory (one per line: <span class="mono">name, version</span>) or upload CSV. '
+  +'Matched by product-name against the loaded KEV + EPSS + NVD-recent set. Name matching is fuzzy — '
+  +'version ranges are not in the loaded data, so verify applicability in NVD before patching/panicking.</p>'
+  +'<textarea id="assetInput" rows="4" style="width:100%" placeholder="Movable Type, 7.0&#10;Drupal Core, 10.2&#10;OpenSSL, 3.0" aria-label="Software inventory">'+esc(u.assetInput)+'</textarea>'
+  +'<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn primary" data-act="asset-run">Match against CVE watch</button>'
+  +'<label class="btn sm">Upload CSV <input type="file" id="assetFile" accept=".csv,.txt" style="display:none"></label></div>'
+  +(u.assetRows?u.assetRows.map(a=>'<div style="margin-top:12px"><div class="li"><b class="grow">'
+    +esc(a.asset)+(a.version?' <span class="dim">'+esc(a.version)+'</span>':"")+'</b>'
+    +'<span class="pill '+(a.hits.length?"r":"g")+'">'+a.hits.length+' matched CVE(s)</span></div>'
+    +a.hits.map(c=>'<div class="li"><span class="mono">'+esc(c.cve)+'</span><span class="grow small">'
+      +esc((c.vendor||"")+" "+(c.product||""))+'</span>'
+      +(c.kev?'<span class="pill r">KEV exploited</span>':"")
+      +'<span class="dim small">EPSS '+(c.epss!=null?(c.epss*100).toFixed(1)+"%":"—")
+      +' · CVSS '+(c.cvss!=null?c.cvss:"—")+(c.due_date?' · due '+esc(c.due_date):"")+'</span></div>').join("")
+    +(a.hits.length?"":'<p class="dim small">No match in loaded CVE watch — not proof the asset is vulnerability-free.</p>')
+    +'</div>').join(""):""));}
+
+/* 10. Sigma / YARA generator */
+function sigmaYara(ind,type){const v=String(ind||"").trim();
+ const clean=v.replace(/[\r\n"'\\]/g,"").slice(0,200);
+ if(!clean)return {error:"Enter an indicator first."};
+ const isIp=ipToInt(clean)!==null||ipv6ToBig(clean)!==null;
+ const isHash=/^[a-f0-9]{32}$|^[a-f0-9]{40}$|^[a-f0-9]{64}$/i.test(clean);
+ const kind=type&&type!=="auto"?type:isIp?"ip":isHash?"hash":"domain";
+ const id="aegis-"+Date.now().toString(36);
+ const field=kind==="ip"?"DestinationIp":kind==="hash"?"Hashes|contains":"DestinationHostname";
+ const sigma=["title: AEGIS indicator match — "+clean,"id: "+id,"status: experimental",
+  "description: Generated by AEGIS from a defensive threat-feed indicator. Verify before deploying.",
+  "author: AEGIS","date: "+new Date().toISOString().slice(0,10),
+  "logsource:","    category: "+(kind==="hash"?"process_creation":"network_connection"),
+  "detection:","    selection:","        "+field+": '"+clean.replace(/'/g,"''")+"'",
+  "    condition: selection","level: high","tags:","    - attack.command_and_control"].join("\n");
+ const yara=["rule AEGIS_"+id.replace(/-/g,"_")+" {","    meta:",
+  '        description = "AEGIS indicator match (defensive feed) — verify before deploying"',
+  '        author = "AEGIS"','        date = "'+new Date().toISOString().slice(0,10)+'"',
+  "    strings:",'        $ioc = "'+clean.replace(/\\/g,"\\\\").replace(/"/g,'\\"')+'" ascii wide',
+  "    condition:","        $ioc","}"].join("\n");
+ return {sigma,yara,kind};}
+function ruleGenPanel(){ensure20();const u=S.ui;
+ return panel20("Sigma / YARA Generator",
+  '<p class="muted small">Turn an indicator (IP / domain / hash) into a Sigma detection rule + YARA rule. '
+  +'Inputs are validated/escaped — no injection into the generated rules. Review before deploying to your SIEM/EDR.</p>'
+  +'<div class="row" style="flex-wrap:wrap"><input id="ruleInd" placeholder="IP, domain or hash" value="'+esc(u.ruleInd)
+  +'" style="flex:1;min-width:200px" aria-label="Indicator for rule generation">'
+  +'<select id="ruleType" aria-label="Indicator type">'+[["auto","Auto-detect"],["ip","IP"],["domain","Domain"],["hash","Hash"]]
+   .map(([v,l])=>'<option value="'+v+'"'+(u.ruleType===v?" selected":"")+'>'+l+'</option>').join("")+'</select>'
+  +'<button class="btn primary" data-act="rule-gen">'+t("Generate")+'</button></div>'
+  +(u.ruleOut?'<textarea id="ruleOut" rows="16" style="width:100%;margin-top:10px" readonly aria-label="Generated rules">'
+    +esc(u.ruleOut)+'</textarea><div class="row" style="margin-top:8px">'
+    +'<button class="btn sm" data-act="rule-copy">'+t("Copy")+'</button>'
+    +'<button class="btn sm" data-act="rule-download">'+t("Download")+' .yml</button></div>':""));}
+
+/* 11. Password Breach Checker (k-anonymity) */
+function pwdRangeParse(text,suffix){const want=String(suffix||"").toUpperCase();
+ for(const line of String(text||"").split(/\r?\n/)){const [s,count]=line.trim().split(":");
+  if(s&&s.toUpperCase()===want)return parseInt(count,10)||0;}
+ return 0;}
+async function pwdCheck(pwd){const buf=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(pwd));
+ const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
+ const prefix=hex.slice(0,5),suffix=hex.slice(5);
+ const res=await fetch("https://api.pwnedpasswords.com/range/"+prefix,
+  {headers:{"Add-Padding":"true"}});
+ if(!res.ok)throw new Error("HTTP "+res.status);
+ return pwdRangeParse(await res.text(),suffix);}
+function pwdPanel(){ensure20();const u=S.ui;
+ return panel20("Password Breach Checker",
+  '<p class="muted small">k-anonymity via Have I Been Pwned Pwned Passwords: your password is SHA-1 hashed '
+  +'<b>in this browser</b> and only the first <b>5 hex characters</b> of the hash are sent — the password and full hash '
+  +'never leave the device, are never stored or logged, and the input is cleared after checking.</p>'
+  +'<div class="row"><input type="password" id="pwdInput" placeholder="Password to check (never sent)" '
+  +'autocomplete="off" style="flex:1;min-width:200px" aria-label="Password to check against breach data">'
+  +'<button class="btn primary" data-act="pwd-check">'+t("Check")+'</button></div>'
+  +(u.pwdResult?'<p style="margin-top:12px"><span class="pill '+(u.pwdResult.count>0?"r":"g")+'">'
+    +(u.pwdResult.count>0?"⚠️ Seen "+num(u.pwdResult.count)+" times in breach data — do not use this password"
+      :"✅ Not found in the Pwned Passwords corpus (still use a unique passphrase + MFA)")
+    +'</span></p>':"")
+  +(u.pwdError?'<p class="small" style="color:var(--amber);margin-top:10px">⚠️ '+esc(u.pwdError)+'</p>':""));}
+
+/* 12. Email Header Analyzer */
+function headerAnalyze(raw){const text=String(raw||"");const findings=[];let score=0;
+ const get=name=>{const m=text.match(new RegExp("^"+name+":\\s*(.+)$","im"));return m?m[1].trim():"";};
+ const from=get("From"),replyTo=get("Reply-To"),retPath=get("Return-Path"),
+  msgId=get("Message-ID"),auth=get("Authentication-Results"),subject=get("Subject");
+ const domOf=s=>{const m=String(s).match(/@([a-z0-9.-]+)/i);return m?m[1].toLowerCase().replace(/[>)]+$/,""):"";};
+ const fromDom=domOf(from);
+ const authRes={};["spf","dkim","dmarc"].forEach(k=>{
+  const m=auth.match(new RegExp(k+"=(\\w+)","i"));authRes[k]=m?m[1].toLowerCase():"missing";});
+ if(!auth){score+=20;findings.push("No Authentication-Results header — SPF/DKIM/DMARC could not be verified from this paste.");}
+ ["spf","dkim","dmarc"].forEach(k=>{if(authRes[k]==="fail"){score+=25;
+   findings.push(k.toUpperCase()+"=fail — sender authentication failed.");}
+  else if(authRes[k]==="missing"&&auth){score+=8;findings.push(k.toUpperCase()+" result missing in Authentication-Results.");}
+  else if(authRes[k]==="pass")findings.push(k.toUpperCase()+"=pass ✓");});
+ if(replyTo&&domOf(replyTo)&&fromDom&&domOf(replyTo)!==fromDom){score+=25;
+  findings.push("Reply-To domain ("+defangDomain(domOf(replyTo))+") differs from From domain ("+defangDomain(fromDom)+") — classic BEC pattern.");}
+ if(retPath&&domOf(retPath)&&fromDom&&domOf(retPath)!==fromDom){score+=15;
+  findings.push("Return-Path domain differs from From domain — check if this is a legitimate mailing service.");}
+ const brandHit=INDIA_KEYWORDS.find(k=>from.toLowerCase().includes(k));
+ const freeMail=/(gmail|yahoo|outlook|hotmail|rediffmail)\./i.test(fromDom);
+ if(brandHit&&freeMail){score+=30;findings.push("Display name suggests “"+brandHit+"” but From is a free-mail domain ("+defangDomain(fromDom)+") — impersonation.");}
+ if(msgId&&domOf(msgId)&&fromDom&&domOf(msgId)!==fromDom){score+=10;
+  findings.push("Message-ID domain differs from From domain.");}
+ const received=(text.match(/^Received:/gim)||[]).length;
+ if(received===0){score+=10;findings.push("No Received chain in the paste — headers may be incomplete/forged.");}
+ if(/urgent|otp|kyc|verify|blocked|suspend|refund|prize/i.test(subject)){score+=15;
+  findings.push("Subject uses pressure/scam keywords: “"+subject.slice(0,80)+"”.");}
+ score=Math.min(100,score);
+ return {score,from,replyTo,retPath,msgId,subject,authRes,received,findings,
+  verdict:score>=50?"HIGH RISK — likely spoofed/BEC":score>=25?"SUSPICIOUS — verify out-of-band"
+   :"NO STRONG SPOOFING SIGNALS (still verify payment requests out-of-band)"};}
+function headerPanel(){ensure20();const u=S.ui,r=u.headerResult;
+ return panel20("Email Header Analyzer",
+  '<p class="muted small">Paste raw email headers — parsed locally, nothing is sent. Checks SPF/DKIM/DMARC, '
+  +'From vs Reply-To/Return-Path/Message-ID domain mismatches, brand impersonation from free mail, Received chain.</p>'
+  +'<textarea id="headerInput" rows="6" style="width:100%" placeholder="From: …&#10;Reply-To: …&#10;Authentication-Results: … spf=pass dkim=pass dmarc=pass" aria-label="Raw email headers">'+esc(u.headerInput)+'</textarea>'
+  +'<div class="row" style="margin-top:8px"><button class="btn primary" data-act="header-run">'+t("Analyse")+'</button></div>'
+  +(r?'<div style="margin-top:12px"><span class="pill '+(r.score>=50?"r":r.score>=25?"a":"g")+'">'
+    +esc(r.verdict)+' · score '+r.score+'/100</span>'
+    +'<p class="mono small" style="margin-top:8px">SPF '+esc(r.authRes.spf)+' · DKIM '+esc(r.authRes.dkim)
+    +' · DMARC '+esc(r.authRes.dmarc)+' · Received hops '+r.received+'</p>'
+    +r.findings.map(f=>'<div class="li"><span>'+esc(f)+'</span></div>').join("")+'</div>':""));}
+
+/* 13. Domain Security Checker (DNS-over-HTTPS) */
+function dohAnswers(json){return ((json&&json.Answer)||[]).map(a=>String(a.data||"").replace(/^"|"$/g,""));}
+async function dohQuery(name,type){
+ const res=await fetch("https://cloudflare-dns.com/dns-query?name="
+  +encodeURIComponent(name)+"&type="+type,{headers:{accept:"application/dns-json"}});
+ if(!res.ok)throw new Error("DoH HTTP "+res.status);
+ return dohAnswers(await res.json());}
+async function domainCheck(domain,selector){
+ const d=String(domain||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
+ if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))throw new Error("Enter a valid domain, e.g. example.com");
+ const [mx,txt,dmarc]=await Promise.all([dohQuery(d,"MX"),dohQuery(d,"TXT"),
+  dohQuery("_dmarc."+d,"TXT")]);
+ const spf=txt.filter(x=>/^v=spf1/i.test(x));
+ const dm=dmarc.filter(x=>/^v=DMARC1/i.test(x));
+ let dkim=null;
+ if(selector)dkim=await dohQuery(selector+"._domainkey."+d,"TXT");
+ const issues=[],good=[];
+ if(mx.length&&!/^0 \.?$/.test(mx[0]))good.push("MX records present ("+mx.length+")");
+ else issues.push("No usable MX records — domain may not receive mail (or uses a null MX).");
+ if(spf.length){good.push("SPF present: "+spf[0].slice(0,120));
+  if(/\+all/.test(spf[0]))issues.push("SPF ends +all — anyone can send as you. Use -all or ~all.");}
+ else issues.push("No SPF record — add a v=spf1 TXT listing your real senders, ending -all.");
+ if(dm.length){const pol=(dm[0].match(/p=(\w+)/)||[])[1]||"none";
+  if(pol==="reject"||pol==="quarantine")good.push("DMARC present with p="+pol);
+  else issues.push("DMARC present but p="+pol+" (monitor only) — move to quarantine, then reject.");}
+ else issues.push("No DMARC record at _dmarc."+d+" — add v=DMARC1; p=none with rua reporting, then tighten.");
+ if(selector){if(dkim&&dkim.length)good.push("DKIM selector “"+selector+"” present");
+  else issues.push("No DKIM record for selector “"+selector+"” — check the selector name with your mail provider.");}
+ const grade=issues.length===0?"A":issues.length===1?"B":issues.length===2?"C":"D";
+ return {domain:d,mx,spf,dmarc:dm,dkim,issues,good,grade};}
+function domainPanel(){ensure20();const u=S.ui,r=u.domainResult;
+ return panel20("Domain Security Checker",
+  '<p class="muted small">Checks MX / SPF / DMARC (and DKIM if you give a selector) for a domain you enter, '
+  +'via Cloudflare DNS-over-HTTPS. Only public DNS TXT/MX queries are made — no port scans, no probing. '
+  +'Use it on your own domain before attackers spoof it.</p>'
+  +'<div class="row" style="flex-wrap:wrap"><input id="domainInput" placeholder="yourdomain.com" value="'+esc(u.domainInput)
+  +'" style="flex:1;min-width:180px" aria-label="Domain to check">'
+  +'<input id="dkimSel" placeholder="DKIM selector (optional)" value="'+esc(u.dkimSel)
+  +'" style="min-width:160px" aria-label="DKIM selector, optional">'
+  +'<button class="btn primary" data-act="domain-run">'+t("Check")+'</button></div>'
+  +(u.domainError?'<p class="small" style="color:var(--amber);margin-top:10px">⚠️ '+esc(u.domainError)+'</p>':"")
+  +(r?'<div style="margin-top:12px"><span class="pill '+(r.grade==="A"?"g":r.grade==="B"?"a":"r")+'">'
+    +esc(r.domain)+' · grade '+r.grade+'</span>'
+    +r.good.map(g=>'<div class="li"><span>✅ '+esc(g)+'</span></div>').join("")
+    +r.issues.map(g=>'<div class="li"><span>⚠️ '+esc(g)+'</span></div>').join("")+'</div>':""));}
+
+/* 14. Typosquat Generator */
+function typosquats(domain){const d=String(domain||"").trim().toLowerCase()
+  .replace(/^https?:\/\//,"").replace(/\/.*$/,"");
+ const parts=d.split(".");if(parts.length<2||parts[0].length<3)return [];
+ const label=parts[0],tld=parts.slice(1).join(".");const out=new Set();
+ const add=(l,t)=>{if(l&&l!==label||t!==tld)out.add(l+"."+(t||tld));};
+ for(let i=0;i<label.length;i++)add(label.slice(0,i)+label.slice(i+1));           // omission
+ for(let i=0;i<label.length-1;i++)add(label.slice(0,i)+label[i+1]+label[i]+label.slice(i+2)); // swap
+ for(let i=0;i<label.length;i++)add(label.slice(0,i)+label[i]+label.slice(i));    // doubling
+ const homo={o:"0",l:"1",i:"1",e:"3",a:"@",s:"5",g:"9",b:"8"};
+ for(let i=0;i<label.length;i++)if(homo[label[i]]&&homo[label[i]]!=="@")
+  add(label.slice(0,i)+homo[label[i]]+label.slice(i+1));                          // homoglyph
+ add(label.replace(/m/g,"rn"));add(label.replace(/w/g,"vv"));
+ ["login","secure","verify","kyc","support","online","bank","update","alert"].forEach(k=>{
+  add(label+"-"+k);add(k+"-"+label);add(label+k);});
+ ["com","in","co.in","net","org","info","xyz","top","site","online"].forEach(t=>{if(t!==tld)add(label,t);});
+ add(label+"-india");add("my"+label);
+ return [...out].filter(x=>x!==d).slice(0,300);}
+function typoPanel(){ensure20();const u=S.ui;
+ return panel20("Typosquat Generator",
+  '<p class="muted small">Generate look-alike variants of your domain (omission, swap, doubling, homoglyph, '
+  +'brand+keyword, TLD swap) and cross-check each against the loaded phishing-domain sample. '
+  +'Defanged display; nothing is resolved or fetched.</p>'
+  +'<div class="row"><input id="typoInput" placeholder="yourdomain.com" value="'+esc(u.typoInput)
+  +'" style="flex:1;min-width:200px" aria-label="Your domain">'
+  +'<button class="btn primary" data-act="typo-run">Generate + check</button>'
+  +(u.typoRows?'<button class="btn sm" data-act="typo-export">'+t("Export CSV")+'</button>'
+   +'<button class="btn sm" data-act="typo-watch">Add to Brand Watchlist</button>':"")+'</div>'
+  +(u.typoRows?'<p class="small" style="margin-top:10px">'+u.typoRows.length+' variants · '
+    +'<b>'+u.typoRows.filter(r=>r.hit).length+' found in phishing sample</b> (sample cap applies)</p>'
+    +u.typoRows.slice(0,60).map(r=>'<div class="li"><span class="mono grow">'+esc(defangDomain(r.domain))
+      +'</span>'+(r.hit?'<span class="pill r">PHISHING FEED HIT</span>':'<span class="dim small">not in sample</span>')
+      +'</div>').join("")
+    +(u.typoRows.length>60?'<p class="dim small">Showing 60 of '+u.typoRows.length+' — export for the full list.</p>':""):""));}
+
+/* 15. File Hash Tool */
+const EICAR_MD5="44d88612fea8a8f36de82e1278abb02f";
+const EICAR_SHA1="3395856ce81f2b7382dee72602f798b642f14140";
+const EICAR_SHA256="275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f";
+function hashLookup(hash){ensure20();const h=String(hash||"").trim().toLowerCase();
+ if(!/^[a-f0-9]{32}$|^[a-f0-9]{40}$|^[a-f0-9]{64}$/.test(h))
+  return {found:false,verdict:"INVALID — enter an MD5 (32), SHA-1 (40) or SHA-256 (64) hex hash"};
+ if(h===EICAR_MD5||h===EICAR_SHA1||h===EICAR_SHA256)
+  return {found:true,verdict:"EICAR antivirus test file — harmless test signature, your AV should flag it"};
+ const mine=S.hashBlocklist.find(x=>x.hash===h);
+ if(mine)return {found:true,verdict:"IN YOUR HASH BLOCKLIST — "+mine.note};
+ return {found:false,verdict:"NOT LISTED — no public hash feed is loaded (MalwareBazaar/ThreatFox need an abuse.ch auth key), so this is not a clean verdict"};}
+function hashPanel(){ensure20();const u=S.ui,r=u.hashResult;
+ return panel20("File Hash Tool",
+  '<p class="muted small">Upload a file to compute SHA-256 + SHA-1 locally (file never leaves the browser), '
+  +'or paste a hash. Checked against the EICAR test signature and your own hash blocklist. '
+  +'Honest limit: no public malware-hash feed is loaded (MalwareBazaar needs an auth key).</p>'
+  +'<div class="row" style="flex-wrap:wrap"><label class="btn sm">Upload file <input type="file" id="hashFile" style="display:none"></label>'
+  +'<input id="hashInput" placeholder="…or paste MD5/SHA-1/SHA-256 hash" value="'+esc(u.hashInput)
+  +'" style="flex:1;min-width:220px" aria-label="Hash to look up">'
+  +'<button class="btn primary" data-act="hash-lookup">Look up</button></div>'
+  +(r?'<div style="margin-top:12px"><span class="pill '+(r.found?"r":"g")+'">'+esc(r.verdict)+'</span>'
+    +(r.file?'<p class="mono small" style="margin-top:8px">'+esc(r.file.name)+' · '+num(r.file.size)+' bytes'
+      +'<br>SHA-256 '+esc(r.file.sha256)+'<br>SHA-1 '+esc(r.file.sha1)+'</p>'
+      +'<button class="btn sm" data-act="hash-block-add">Add SHA-256 to my blocklist</button>':"")+'</div>':"")
+  +'<h3 style="margin-top:14px">My hash blocklist ('+S.hashBlocklist.length+')</h3>'
+  +(S.hashBlocklist.length?S.hashBlocklist.map((x,i)=>'<div class="li"><span class="mono grow small">'
+    +esc(x.hash)+'</span><span class="dim small">'+esc(x.note)+'</span>'
+    +'<button class="btn sm ghost" data-act="hash-block-remove" data-id="'+i+'">'+t("Remove")+'</button></div>').join("")
+   :'<p class="muted small">Empty — add hashes from incidents so future files matching them are flagged instantly.</p>'));}
+
+/* 16. ML Fraud Model — logistic regression trained offline (stdlib
+   gradient descent, class-weighted, 800 epochs) on the repo ULB sample
+   CSV (data/ulb-creditcard-sample.csv). Only v14 is retained in the
+   sample, so features are log-amount, v14, micro-amount, odd-hour,
+   capped amount. Deterministic 80/20 stratified split (seed 42):
+   test n=799 (98 fraud), AUC 0.975, @0.5 precision 75.4% recall 90.8%.
+   Enriched sample (12.3% fraud) + 2013 data — teaching model, not
+   production fraud defence. */
+const ML_MODEL={mu:[3.0868103125672244,-0.8619642052483599,0.14214308028741018,0.10246797875663854,0.08263409559512651],
+ sd:[1.7397178250298329,2.8670338724221986,0.34919682847044453,0.3032627443095634,0.16461557965733076],
+ w:[-0.15987768942951705,-2.8028538543300923,0.3396901558597703,0.4870647594530493,0.4819145267749575],
+ b:-1.2040447823474247,testN:799,testFraud:98,auc:0.9748};
+function mlProb(amount,elapsed,v14){const hr=((elapsed||0)%86400)/3600;
+ const f=[Math.log1p(Math.max(0,amount)),v14||0,amount<=1?1:0,hr<6?1:0,Math.min(amount,1000)/1000];
+ let z=ML_MODEL.b;f.forEach((x,j)=>{z+=ML_MODEL.w[j]*(x-ML_MODEL.mu[j])/ML_MODEL.sd[j];});
+ return 1/(1+Math.exp(-Math.max(-30,Math.min(30,z))));}
+function mlMetrics(threshold){let tp=0,fp=0,fn=0,tn=0;
+ ULB_SAMPLE.forEach(([elapsed,amount,label,v14])=>{
+  const p=mlProb(amount,elapsed,v14)>=threshold;
+  if(p&&label)tp++;else if(p)fp++;else if(label)fn++;else tn++;});
+ return {tp,fp,fn,tn,precision:tp+fp?tp/(tp+fp):0,recall:tp+fn?tp/(tp+fn):0};}
+function ruleMetrics(){let tp=0,fp=0,fn=0,tn=0;
+ S.transactions.filter(x=>x.source==="ULB dataset").forEach(x=>{
+  const p=x.score>=40;if(p&&x.label==="Fraud")tp++;else if(p)fp++;
+  else if(x.label==="Fraud")fn++;else tn++;});
+ return {tp,fp,fn,tn,precision:tp+fp?tp/(tp+fp):0,recall:tp+fn?tp/(tp+fn):0};}
+function mlPanel(){ensure20();const u=S.ui,th=u.mlThreshold;
+ const m=mlMetrics(th),r=ruleMetrics();
+ const pct=x=>(x*100).toFixed(1)+"%";
+ return panel20("ML Fraud Model",
+  '<p class="muted small">Logistic regression trained offline on the ULB sample (features: log-amount, V14, '
+  +'micro-amount, odd-hour, capped amount — only V14 is retained in the sample). Held-out test (n=799, 98 fraud): '
+  +'<b>AUC '+ML_MODEL.auc+'</b>, @0.5 precision 75.4% / recall 90.8%. Enriched sample (12.3% fraud vs 0.173% full) '
+  +'and 2013 European data — a teaching model, not production fraud defence. Confusion matrix below is on all 4,000 sample rows.</p>'
+  +'<div class="row"><label>Threshold <b class="mono" id="mlThVal">'+th.toFixed(2)+'</b> '
+  +'<input type="range" id="mlThreshold" min="0.05" max="0.95" step="0.05" value="'+th
+  +'" data-change="ml-threshold" aria-label="ML decision threshold"></label></div>'
+  +'<div class="grid g2" style="margin-top:12px;align-items:start">'
+  +'<div><h3>ML model @ '+th.toFixed(2)+'</h3><p class="mono small">TP '+m.tp+' · FP '+m.fp+' · FN '+m.fn
+  +' · TN '+m.tn+'<br>Precision '+pct(m.precision)+' · Recall '+pct(m.recall)+'</p></div>'
+  +'<div><h3>Rule engine (score ≥40 = OTP/Hold)</h3><p class="mono small">TP '+r.tp+' · FP '+r.fp
+  +' · FN '+r.fn+' · TN '+r.tn+'<br>Precision '+pct(r.precision)+' · Recall '+pct(r.recall)+'</p></div></div>'
+  +'<p class="dim small">Lower threshold = catch more fraud, more false alarms. On the real 0.173% base rate, '
+  +'precision would be far lower — see REPORT.md.</p>');}
+
+/* 17. Transaction Anomaly Analytics */
+function anomalyData(){const txs=S.transactions;
+ if(!txs.length)return null;
+ const amounts=txs.map(x=>x.amount).sort((a,b)=>a-b);
+ const mean=amounts.reduce((a,b)=>a+b,0)/amounts.length;
+ const sd=Math.sqrt(amounts.reduce((a,b)=>a+(b-mean)**2,0)/amounts.length)||1;
+ const median=amounts[Math.floor(amounts.length/2)];
+ const outliers=txs.map(x=>({...x,z:(x.amount-mean)/sd}))
+  .filter(x=>x.z>=3).sort((a,b)=>b.z-a.z).slice(0,15);
+ const oddHour=txs.filter(x=>(x.hour??12)<6).length;
+ const byCust={};txs.forEach(x=>{const k=x.customer||"?";
+  (byCust[k]=byCust[k]||[]).push(x);});
+ let maxVelocity={customer:"—",count:0};
+ Object.entries(byCust).forEach(([cust,list])=>{const sorted=[...list].sort((a,b)=>a.time-b.time);
+  sorted.forEach((x,i)=>{const n=sorted.filter(y=>y.time-x.time>=0&&y.time-x.time<=3600000).length;
+   if(n>maxVelocity.count)maxVelocity={customer:cust,count:n};});});
+ const bands=[0,1,10,50,100,500,1000,Infinity];const bandCounts=[];
+ for(let i=0;i<bands.length-1;i++)bandCounts.push(txs.filter(x=>x.amount>bands[i]&&x.amount<=bands[i+1]).length);
+ const hourCounts=Array(24).fill(0);txs.forEach(x=>{hourCounts[clamp(x.hour??12,0,23)]++;});
+ return {n:txs.length,mean,sd,median,outliers,oddHour,maxVelocity,bandCounts,hourCounts,
+  fraud:txs.filter(x=>x.label==="Fraud").length};}
+function anomalyPanel(){const a=anomalyData();
+ if(!a)return panel20("Transaction Anomaly Analytics",'<p class="muted">No transactions loaded.</p>');
+ return panel20("Transaction Anomaly Analytics",
+  '<p class="muted small">Computed over '+num(a.n)+' loaded transactions (ULB sample + your imports). '
+  +'Median '+eur(a.median)+' · mean '+eur(a.mean)+' · σ '+eur(a.sd)+' · odd-hour (00–06) '
+  +num(a.oddHour)+' ('+(a.oddHour/a.n*100).toFixed(1)+'%) · max velocity '
+  +a.maxVelocity.count+' txn/hour ('+esc(a.maxVelocity.customer)+').</p>'
+  +'<h3>Amount distribution</h3>'+bars(a.bandCounts,["≤€1","€10","€50","€100","€500","€1k",">€1k"],"var(--cyan)",110)
+  +'<h3 style="margin-top:12px">Transactions by elapsed hour</h3>'
+  +bars(a.hourCounts,["00","06","12","18","23"],"var(--mag)",110)
+  +'<h3 style="margin-top:12px">Amount outliers (z ≥ 3)</h3>'
+  +(a.outliers.length?a.outliers.map(x=>'<div class="li"><span class="mono grow">'+esc(x.id)+' · '
+    +eur(x.amount)+' · z='+x.z.toFixed(1)+'</span><span class="dim small">'+esc(x.customer)
+    +(x.label?' · label '+esc(x.label):"")+' · score '+x.score+'</span></div>').join("")
+   :'<p class="muted">No z≥3 amount outliers.</p>'));}
+
+/* 18. SOC Daily Briefing */
+function briefingText(){ensure20();const d=LIVE.data||{},t=d.totals||{},india=indiaData();
+ const crit=cvePriorityRows().filter(x=>x.kev&&(x.epss||0)>=0.1);
+ const open=S.incidents.filter(i=>i.status!=="Resolved");
+ const lines=["# AEGIS SOC Daily Briefing — "+new Date().toLocaleDateString("en-IN",
+   {weekday:"long",day:"numeric",month:"long",year:"numeric"}),
+  "","Feeds: "+(t.sources_live??"?")+"/"+(t.sources_total??19)+" live · generated "
+   +(d.generated_at||"unknown")+" · origin "+LIVE.origin,
+  "","## Threat picture",
+  "- Claimed ransomware victims: "+(t.victims_24h??"?")+" (24h) / "+(t.victims_7d??"?")+" (7d) — unverified leak-site claims",
+  "- India: "+(india.inCountry.victims||0)+" claimed victims (7d window), "
+   +india.hits.length+" India-brand phishing domains in loaded sample",
+  "- Active phishing domains (feed total): "+num(t.phishing_domains||0),
+  "- Botnet C2 online: "+(t.c2_online??"?")+" of "+(t.c2_total??"?"),
+  "- Breaches added (30d): "+(t.breaches_30d??"?"),
+  "","## Patch first (KEV + EPSS ≥10%)",
+  ...(crit.length?crit.slice(0,10).map(c=>"- "+c.cve+" — "+(c.vendor||"")+" "+(c.product||"")
+     +" · EPSS "+(c.epss*100).toFixed(1)+"%"+(c.due_date?" · due "+c.due_date:""))
+    :["- None at the ≥10% EPSS threshold in the loaded set"]),
+  "","## Workspace",
+  "- Open incidents: "+open.length+(open.length?" ("+open.slice(0,5).map(i=>i.id+" "+i.title).join("; ")+")":""),
+  "- Unread watchlist/brand alerts: "+unreadAlerts(),
+  "- Blocklist entries: "+(S.blockIndicators||[]).length,
+  "","## India actions","- Cyber fraud: 1930 / cybercrime.gov.in",
+  "- CERT-In: incident@cert-in.org.in · 1800-11-4949 (6-hour reporting for in-scope organisations)",
+  "","Generated locally by AEGIS. Claimed victims are unverified; lookup sets are capped — not-listed ≠ safe."];
+ return lines.join("\n");}
+function briefingPanel(){ensure20();const u=S.ui;
+ return panel20("SOC Daily Briefing",
+  '<p class="muted small">One-click briefing from live feeds + your workspace: threat picture, India items, '
+  +'patch-first CVEs, open incidents, alerts. Copy as Markdown, download, or print.</p>'
+  +'<div class="row" style="flex-wrap:wrap"><button class="btn primary" data-act="briefing-gen">'+t("Generate")+' briefing</button>'
+  +(u.briefing?'<button class="btn sm" data-act="briefing-copy">'+t("Copy")+' Markdown</button>'
+   +'<button class="btn sm" data-act="briefing-download">'+t("Download")+' .md</button>'
+   +'<button class="btn sm" data-act="briefing-print">Print</button>':"")+'</div>'
+  +(u.briefing?'<pre class="mono small" style="white-space:pre-wrap;margin-top:12px;border:1px solid var(--line);padding:12px">'
+    +esc(u.briefing)+'</pre>':""));}
+
+/* 19. MITRE ATT&CK Mapping */
+const MITRE=[
+ {id:"T1566",name:"Phishing",tactic:"Initial Access",desc:"Adversary sends phishing messages to gain access or steal credentials.",
+  match:/phish|scam|bec|email/i},
+ {id:"T1110",name:"Brute Force",tactic:"Credential Access",desc:"Password guessing / credential stuffing against accounts.",
+  match:/login|brute|credential|stuffing/i},
+ {id:"T1078",name:"Valid Accounts",tactic:"Persistence",desc:"Use of legitimate credentials, often after theft.",
+  match:/account takeover|valid account|insider/i},
+ {id:"T1486",name:"Data Encrypted for Impact",tactic:"Impact",desc:"Ransomware encryption of systems/data.",
+  match:/ransom|encrypt/i},
+ {id:"T1498",name:"Network Denial of Service",tactic:"Impact",desc:"Flooding to degrade or deny service.",
+  match:/flood|ddos|denial/i},
+ {id:"T1204",name:"User Execution",tactic:"Execution",desc:"User runs malicious file/link (incl. remote-access apps in scams).",
+  match:/malware|remote access|digital arrest|execution/i},
+ {id:"T1041",name:"Exfiltration Over C2",tactic:"Exfiltration",desc:"Stolen data sent out over command-and-control channel.",
+  match:/exfil|data theft|leak/i},
+ {id:"T1071",name:"Application Layer Protocol (C2)",tactic:"Command and Control",desc:"C2 traffic over HTTP/S or other app protocols (e.g. Feodo botnets).",
+  match:/c2|botnet|command/i},
+ {id:"T1190",name:"Exploit Public-Facing Application",tactic:"Initial Access",desc:"Exploiting internet-facing software (KEV CVEs).",
+  match:/exploit|cve|vulnerab/i},
+ {id:"T1657",name:"Financial Theft",tactic:"Impact",desc:"Direct theft of funds (UPI/payment fraud).",
+  match:/upi|fraud|payment|financial/i}];
+const SCENARIO_MITRE={"fraud-wave":["T1657"],"login-attack":["T1110","T1078"],
+ "phishing-campaign":["T1566","T1204"],"traffic-flood":["T1498"]};
+function mitreCoverage(){return MITRE.map(m=>{
+ const inc=S.incidents.filter(i=>m.match.test(i.type+" "+i.title));
+ const scen=Object.entries(SCENARIO_MITRE).filter(([,ids])=>ids.includes(m.id)).map(([k])=>k);
+ return {...m,incidents:inc,scenarios:scen,count:inc.length+scen.length};});}
+function mitrePanel(){ensure20();const cov=mitreCoverage();const sel=cov.find(m=>m.id===S.ui.mitreSel);
+ return panel20("MITRE ATT&CK Mapping",
+  '<p class="muted small">Incidents + simulator scenarios mapped to ATT&CK techniques (curated mapping). '
+  +'Click a technique for description and linked incidents. Coverage = techniques with incidents/scenarios present.</p>'
+  +'<div class="row" style="flex-wrap:wrap;align-items:stretch">'+cov.map(m=>
+   '<button class="panel" data-act="mitre-sel" data-id="'+m.id+'" style="flex:1;min-width:150px;padding:12px;text-align:left;'
+   +(m.count?'border-color:var(--amber)':'opacity:.65')+'"><span class="mono" style="color:var(--cyan)">'+m.id+'</span>'
+   +'<br><b>'+esc(m.name)+'</b><br><span class="dim small">'+esc(m.tactic)+' · '
+   +m.incidents.length+' incident(s) · '+m.scenarios.length+' scenario(s)</span></button>').join("")+'</div>'
+  +(sel?'<div style="margin-top:12px"><h3>'+sel.id+' — '+esc(sel.name)+' ('+esc(sel.tactic)+')</h3>'
+    +'<p class="muted">'+esc(sel.desc)+'</p>'
+    +(sel.incidents.length?sel.incidents.map(i=>'<div class="li"><span class="grow">'+esc(i.id)+' · '
+      +esc(i.title)+'</span><span class="pill">'+esc(i.status)+'</span></div>').join("")
+     :'<p class="dim small">No workspace incidents mapped yet.</p>')
+    +(sel.scenarios.length?'<p class="small">Simulator scenarios: '+esc(sel.scenarios.join(", "))+'</p>':"")
+    +'</div>':""));}
+
+/* 4 + 20. Language + PWA panels (Settings) */
+function langPwaPanel(){ensure20();
+ const standalone=typeof window!=="undefined"&&window.matchMedia
+  &&window.matchMedia("(display-mode: standalone)").matches;
+ return panel20("Language",
+  '<p class="muted small">Hindi mode translates navigation, module headings and key buttons/verdicts '
+  +'('+Object.keys(HI).length+' strings). Longer explanatory copy falls back to English — coverage is '
+  +'deliberately disclosed, not faked.</p>'
+  +'<div class="row"><button class="btn '+(S.lang!=="hi"?"primary":"")+'" data-act="lang-set" data-id="en">English</button>'
+  +'<button class="btn '+(S.lang==="hi"?"primary":"")+'" data-act="lang-set" data-id="hi">हिन्दी / Hinglish</button></div>')
+ +panel20("Install app",
+  '<p class="muted small">AEGIS is a PWA: install it on phone/desktop, and the app shell + last '
+  +'live-attack data work offline (service worker, network-first for feed data with cache fallback). '
+  +'Status: '+(standalone?"running as installed app ✓":(navigator.onLine?"online — use your browser’s “Install app / Add to Home screen”":"offline — showing cached shell/data"))
+  +'</p><div class="row"><button class="btn primary" data-act="pwa-install">'+t("Install app")+'</button></div>');}
+
+/* SOC Tools page (new module) */
+function pageTools(){ensure20();
+ return head("SOC TOOLS","UPI checker, password breach check (k-anonymity), email headers, domain security, "
+  +"typosquats, file hashes, asset–CVE matching, Sigma/YARA generation and the SOC daily briefing. "
+  +"Local-first; only the password-prefix and DNS lookups leave the browser, when you click them.")
+  +(S.ui.toolsMsg?'<p class="small" style="color:var(--amber)">'+esc(S.ui.toolsMsg)+'</p>':"")
+  +briefingPanel()+upiPanel()+pwdPanel()+headerPanel()+domainPanel()
+  +typoPanel()+hashPanel()+assetPanel()+ruleGenPanel();}
+
+/* Top-20 action handler (called from the main click switch default) */
+function handleTop20(act,id,el){ensure20();const u=S.ui;const val=s=>{const n=$(s);return n?n.value:"";};
+ switch(act){
+  case "brand-add":{if(!guard("Analyst","edit the brand watchlist"))return true;
+   const b=val("#brandInput").trim().toLowerCase();if(b.length<3){toast("Enter a brand/domain (3+ chars)","crit");return true;}
+   if(!S.brands.includes(b))S.brands.push(b);u.brandInput="";checkBrands(false);markUserData();
+   audit("Brand watchlist add: "+b);toast("👁️ Watching "+esc(b),"ok");render(true);return true;}
+  case "brand-remove":{if(!guard("Analyst","edit the brand watchlist"))return true;
+   const removed=S.brands.splice(+id,1)[0];if(removed)delete S.brandSeen[removed];
+   markUserData();audit("Brand watchlist remove: "+removed);render(true);return true;}
+  case "watch-add":{if(!guard("Analyst","edit the watchlist"))return true;
+   const q=val("#watchInput").trim();if(!q){toast("Enter an IP, domain or CVE","crit");return true;}
+   if(!S.watchlist.includes(q))S.watchlist.push(q);u.watchInput="";checkWatchlist(false);markUserData();
+   audit("Watchlist add: "+defangText(q));toast("👁️ Watching "+esc(defangText(q)),"ok");render(true);return true;}
+  case "watch-remove":{if(!guard("Analyst","edit the watchlist"))return true;
+   const removed=S.watchlist.splice(+id,1)[0];if(removed)delete S.watchSeen[removed];
+   markUserData();audit("Watchlist remove: "+defangText(removed||""));render(true);return true;}
+  case "alerts-read":S.alerts.forEach(a=>a.read=true);saveState();render(true);return true;
+  case "upi-check":{u.upiInput=val("#upiInput");u.upiResult=upiCheck(u.upiInput);
+   audit("UPI check → "+u.upiResult.verdict+" ("+u.upiResult.score+"/100)");render(true);return true;}
+  case "bulk-run":{u.bulkText=val("#bulkInput");const r=bulkLookup(u.bulkText);
+   u.bulkRows=r.rows;u.bulkTotal=r.total;
+   audit("Bulk lookup: "+r.rows.length+" indicator(s) checked locally");render(true);return true;}
+  case "bulk-export":{if(!guard("Analyst","export bulk results"))return true;
+   download("aegis-bulk-lookup.csv","indicator,type,verdict,score,sources\n"
+    +(u.bulkRows||[]).map(r=>[r.indicator,r.type,r.verdict,r.score,r.sources].map(csvCell).join(",")).join("\n"),"text/csv");
+   audit("Exported bulk lookup CSV");return true;}
+  case "playbook-sel":u.playbook=id;render(true);return true;
+  case "playbook-copy":{const pb=PLAYBOOKS[u.playbook];
+   copy20(pb.title+" playbook\n"+pb.steps.map((s,i)=>(i+1)+". "+s).join("\n"),"Playbook copied");
+   audit("Copied "+pb.title+" playbook");return true;}
+  case "playbook-print":window.print();return true;
+  case "asset-run":{u.assetInput=val("#assetInput");u.assetRows=assetMatch(u.assetInput);
+   audit("Asset–CVE match: "+u.assetRows.length+" asset(s), "
+    +u.assetRows.reduce((a,x)=>a+x.hits.length,0)+" matched CVE(s)");render(true);return true;}
+  case "rule-gen":{u.ruleInd=val("#ruleInd");u.ruleType=val("#ruleType")||"auto";
+   const r=sigmaYara(u.ruleInd,u.ruleType);
+   u.ruleOut=r.error?("⚠️ "+r.error):("--- Sigma ---\n"+r.sigma+"\n\n--- YARA ---\n"+r.yara);
+   audit("Generated Sigma/YARA rule for "+defangText(u.ruleInd.slice(0,80)));render(true);return true;}
+  case "rule-copy":copy20(u.ruleOut,"Rules copied");return true;
+  case "rule-download":download("aegis-detection-rule.yml",u.ruleOut,"text/yaml");
+   audit("Downloaded Sigma/YARA rule");return true;
+  case "pwd-check":{const input=$("#pwdInput");const pwd=input?input.value:"";
+   if(!pwd){toast("Enter a password to check","crit");return true;}
+   if(input)input.value="";u.pwdResult=null;u.pwdError="";
+   pwdCheck(pwd).then(count=>{u.pwdResult={count};
+     audit("Password breach check (k-anonymity prefix only) → "+(count>0?"found "+count+"×":"not found"));
+     render(true);})
+    .catch(err=>{u.pwdError="Could not reach Pwned Passwords ("+err.message+") — no verdict. "
+      +"Only the 5-char hash prefix would have been sent.";render(true);});
+   toast("🔐 Checking via k-anonymity (5-char prefix only)…");return true;}
+  case "header-run":{u.headerInput=val("#headerInput");u.headerResult=headerAnalyze(u.headerInput);
+   audit("Email header analysis → "+u.headerResult.verdict);render(true);return true;}
+  case "domain-run":{u.domainInput=val("#domainInput");u.dkimSel=val("#dkimSel").trim();
+   u.domainResult=null;u.domainError="";
+   domainCheck(u.domainInput,u.dkimSel).then(r=>{u.domainResult=r;
+     audit("Domain security check: "+r.domain+" grade "+r.grade);render(true);})
+    .catch(err=>{u.domainError="DNS-over-HTTPS check failed: "+err.message;render(true);});
+   toast("🌐 Querying public DNS (TXT/MX only)…");return true;}
+  case "typo-run":{u.typoInput=val("#typoInput");
+   const domains=new Set(((intelData().phishing||{}).domains||[]));
+   u.typoRows=typosquats(u.typoInput).map(d=>({domain:d,hit:domains.has(d)}));
+   audit("Typosquat generation for "+defangText(u.typoInput)+": "+u.typoRows.length
+    +" variants, "+u.typoRows.filter(r=>r.hit).length+" feed hits");render(true);return true;}
+  case "typo-export":{if(!guard("Analyst","export typosquats"))return true;
+   download("aegis-typosquats.csv","domain_defanged,in_phishing_sample\n"
+    +(u.typoRows||[]).map(r=>[defangDomain(r.domain),r.hit?"yes":"no"].map(csvCell).join(",")).join("\n"),"text/csv");
+   audit("Exported typosquat list");return true;}
+  case "typo-watch":{if(!guard("Analyst","edit the brand watchlist"))return true;
+   const b=u.typoInput.trim().toLowerCase();
+   if(b&&!S.brands.includes(b))S.brands.push(b);checkBrands(false);markUserData();
+   audit("Brand watchlist add (from typosquat tool): "+b);
+   toast("👁️ "+esc(b)+" added to Brand Watchlist (Threat Intel)","ok");render(true);return true;}
+  case "hash-lookup":{u.hashInput=val("#hashInput").trim();
+   u.hashResult=hashLookup(u.hashInput);
+   audit("Hash lookup → "+u.hashResult.verdict.slice(0,80));render(true);return true;}
+  case "hash-block-add":{if(!guard("Analyst","edit the hash blocklist"))return true;
+   const h=u.hashResult&&u.hashResult.file?u.hashResult.file.sha256:"";
+   if(h&&!S.hashBlocklist.some(x=>x.hash===h))
+    S.hashBlocklist.push({hash:h,note:"Added "+new Date().toLocaleDateString("en-IN")
+     +" ("+(u.hashResult.file.name||"file")+")"});
+   markUserData();audit("Hash blocklist add: "+h.slice(0,16)+"…");
+   toast("⛔ Hash added to your blocklist","ok");render(true);return true;}
+  case "hash-block-remove":{if(!guard("Analyst","edit the hash blocklist"))return true;
+   S.hashBlocklist.splice(+id,1);markUserData();audit("Hash blocklist entry removed");
+   render(true);return true;}
+  case "briefing-gen":u.briefing=briefingText();audit("Generated SOC daily briefing");
+   render(true);return true;
+  case "briefing-copy":copy20(u.briefing,"Briefing copied");return true;
+  case "briefing-download":download("aegis-soc-briefing.md",u.briefing,"text/markdown");
+   audit("Downloaded SOC briefing");return true;
+  case "briefing-print":window.print();return true;
+  case "mitre-sel":u.mitreSel=id;render(true);return true;
+  case "lang-set":S.lang=id==="hi"?"hi":"en";markUserData();
+   audit("Language set to "+S.lang);toast(S.lang==="hi"?"🇮🇳 हिन्दी मोड चालू":"🇬🇧 English mode on","ok");
+   render(true);return true;
+  case "pwa-install":{if(window.__aegisInstallPrompt){window.__aegisInstallPrompt.prompt();}
+   else toast("Use your browser menu → “Install app / Add to Home screen”. "
+    +"If already installed, you are set.","ok");return true;}
+ }
+ return false;}
+
 const PAGE_FN={command:pageCommand,fraud:pageFraud,login:pageLogin,phishing:pagePhishing,logs:pageLogs,
  simulator:pageSimulator,incidents:pageIncidents,customers:pageCustomers,rules:pageRules,reports:pageReports,
- academy:pageAcademy,blocklist:pageBlocklist,intel:pageIntel,settings:pageSettings};
+ academy:pageAcademy,blocklist:pageBlocklist,intel:pageIntel,tools:pageTools,settings:pageSettings};
+PAGE_FN.intel=()=>pageIntel()+indiaPanel()+trendsPanel()+brandPanel()+watchPanel()+bulkPanel();
+PAGE_FN.fraud=()=>pageFraud()+mlPanel()+anomalyPanel();
+PAGE_FN.incidents=()=>pageIncidents()+playbookPanel()+mitrePanel();
+PAGE_FN.settings=()=>pageSettings()+langPwaPanel();
+PAGE_FN.command=()=>pageCommand()+indiaPanel();
 
 /* ---------- 17. Shell: sidebar, topbar, render ---------- */
 function renderSide(){
@@ -2482,8 +3355,8 @@ function renderSide(){
  $("#side").innerHTML='<div class="logo"><div class="logo-mark">'+icon("shield",24)+'</div>'
  +'<div class="logo-txt"><b>AEGIS</b><small>Bank Cyber Defense</small></div></div>'
  +PAGES.map(p=>'<button class="nav-btn '+(S.page===p[0]?"on":"")+'" data-nav="'+p[0]+'" aria-current="'+(S.page===p[0])+'">'
-   +icon(p[2])+'<span class="nav-label">'+p[1]+'</span>'
-   +(p[0]==="incidents"&&open?'<span class="nav-count">'+open+'</span>':"")+'</button>').join("")
+   +icon(p[2])+'<span class="nav-label">'+esc(t(p[1]))+'</span>'
+   +(p[0]==="incidents"&&open?'<span class="nav-count">'+open+'</span>':"")+((p[0]==="intel"||p[0]==="tools")&&unreadAlerts()?'<span class="nav-count">'+unreadAlerts()+'</span>':"")+'</button>').join("")
  +'<div style="padding:10px 8px"><button class="nav-btn" data-act="collapse" aria-label="Collapse sidebar">'+icon("sliders")+'<span class="nav-label">'+(S.collapsed?"Expand":"Collapse")+' sidebar</span></button></div>'
  +'<div class="side-foot"><span class="badge">'+badgeText()+'</span><p>Real anonymised ULB data (2013). Defensive only — no real systems are scanned or contacted.</p>'
  +'<p class="mono">Ctrl+K command palette</p></div>';
@@ -2498,7 +3371,7 @@ function renderTop(){
  +'<select data-change="theme" aria-label="Theme">'+[["cyber","Cyber Blue"],["matrix","Matrix Green"],["red","Red Alert"]]
    .map(t=>'<option value="'+t[0]+'"'+(S.theme===t[0]?" selected":"")+'>'+t[1]+'</option>').join("")+'</select>'
  +'<button class="btn sm ghost" data-act="sound-toggle" aria-label="Toggle sound">'+(S.sound?"🔊 Sound on":"🔇 Sound off")+'</button>'
- +'<select data-change="role" aria-label="Workspace role">'+["Admin","Analyst","Viewer"]
+ +'<select data-change="lang" aria-label="Language">'+'<option value="en"'+(S.lang!=="hi"?" selected":"")+'>EN</option>'+'<option value="hi"'+(S.lang==="hi"?" selected":"")+'>हिन्दी</option></select>'+'<select data-change="role" aria-label="Workspace role">'+["Admin","Analyst","Viewer"]
    .map(r=>'<option'+(S.role===r?" selected":"")+'>'+r+'</option>').join("")+'</select></div>';
 }
 function animateCounts(){
@@ -2539,7 +3412,7 @@ function openPalette(){
   {label:"Lock workspace (PIN)",icon:"lock",run:()=>lockApp()},
   {label:"Export report JSON",icon:"download",run:exportReportJSON},
   {label:"Toggle sound effects",icon:"activity",run:()=>{S.sound=!S.sound;toast(S.sound?"🔊 Sound on":"🔇 Sound off");render(true);}},
-  {label:"Restore ULB dataset",icon:"alert",run:resetData}];
+  {label:"SOC Tools — UPI / password / header / domain checkers",icon:"zap",run:()=>go("tools")},{label:"India Threat Panel",icon:"globe",run:()=>go("intel")},{label:"Generate SOC daily briefing",icon:"file",run:()=>{go("tools");S.ui.briefing=briefingText();render(true);}},{label:"Restore ULB dataset",icon:"alert",run:resetData}];
  const draw=q=>{const f=items.filter(i=>i.label.toLowerCase().includes(q.toLowerCase()));
   $("#palList").innerHTML=f.length?f.map((i,idx)=>'<button class="palette-item" data-pal="'+idx+'">'+icon(i.icon)+esc(i.label)+'</button>').join("")
    :'<p class="muted">No matches.</p>';
@@ -3333,11 +4206,27 @@ document.addEventListener("click",e=>{
       t.status=t.verdict==="hold"?"Held":t.verdict==="otp"?"OTP Check":"Allowed";}});
     audit("Thresholds updated: OTP ≥ "+otp+", Hold ≥ "+hold+", brute "+S.settings.bruteThreshold+"/"+S.settings.bruteWindowMin+"min, stuffing "+S.settings.stuffingThreshold);
     toast("⚙️ Thresholds applied — OTP ≥ "+otp+", Hold ≥ "+hold,"ok");render(true);break;}
+  default:if(handleTop20(act,id,el))break;
  }
 });
 document.addEventListener("change",e=>{
  const el=e.target.closest("[data-change]");const file=e.target.closest("#logFile");
  const txFile=e.target.closest("#txFile"),loginFile=e.target.closest("#loginFile"),backupFile=e.target.closest("#backupFile");
+ const bulkFile=e.target.closest("#bulkFile"),assetFile=e.target.closest("#assetFile"),hashFile=e.target.closest("#hashFile");
+ if(bulkFile&&bulkFile.files&&bulkFile.files[0]){const f=bulkFile.files[0];
+  readImportFile(f,[".txt",".csv"],text=>{S.ui.bulkText=text.slice(0,60000);
+   const r=bulkLookup(text);S.ui.bulkRows=r.rows;S.ui.bulkTotal=r.total;
+   audit("Bulk lookup from file "+f.name+": "+r.rows.length+" checked");render(true);});return;}
+ if(assetFile&&assetFile.files&&assetFile.files[0]){const f=assetFile.files[0];
+  readImportFile(f,[".csv",".txt"],text=>{S.ui.assetInput=text.slice(0,20000);
+   S.ui.assetRows=assetMatch(text);audit("Asset-CVE match from file "+f.name);render(true);});return;}
+ if(hashFile&&hashFile.files&&hashFile.files[0]){const f=hashFile.files[0];
+  f.arrayBuffer().then(async buf=>{const hex=async algo=>[...new Uint8Array(await crypto.subtle.digest(algo,buf))]   .map(b=>b.toString(16).padStart(2,"0")).join("");
+   const sha256=await hex("SHA-256"),sha1=await hex("SHA-1");
+   const look=hashLookup(sha256);
+   S.ui.hashResult={...look,file:{name:f.name,size:f.size,sha256,sha1}};
+   audit("File hashed locally: "+f.name+" -> "+look.verdict.slice(0,60));render(true);})
+  .catch(err=>toast("Hashing failed: "+esc(err.message),"crit"));return;}
  const blFile=e.target.closest("#blFile");
  if(blFile&&blFile.files&&blFile.files[0]){const f=blFile.files[0];
   if(!guard("Analyst","import indicators")){blFile.value="";return;}
@@ -3395,6 +4284,12 @@ document.addEventListener("change",e=>{
    inc.timeline.push({time:Date.now(),text:(chk.checked?"✓ ":"↩ ")+inc.checklist[+chk.dataset.check].text});
    audit((chk.checked?"Completed":"Reopened")+" checklist step on "+inc.id);render(true);}return;}
  if(!el)return;const kind=el.dataset.change;
+ if(kind==="lang"){S.lang=el.value==="hi"?"hi":"en";markUserData();audit("Language set to "+S.lang);render(true);}
+ if(kind==="ml-threshold"){S.ui.mlThreshold=+el.value;render(true);}
+ if(kind==="playbook"){if(!guard("Analyst","work playbooks")){render(true);return;}
+  ensure20();S.playbookTicks[S.ui.playbook]=S.playbookTicks[S.ui.playbook]||{};
+  S.playbookTicks[S.ui.playbook][+el.dataset.id]=el.checked;markUserData();
+  audit("Playbook "+S.ui.playbook+" step "+(+el.dataset.id+1)+" "+(el.checked?"done":"reopened"));render(true);return;}
  if(kind==="theme"){S.theme=el.value;audit("Theme changed to "+el.value);render(true);}
  if(kind==="role"){S.role=el.value;audit("Switched role to "+el.value);toast("👤 Now acting as <b>"+el.value+"</b> (workspace role)");render(true);}
  if(kind==="fraud-speed"){S.ui.speed=+el.value;toast("⏩ Replay speed "+el.value+"×");}
@@ -3482,6 +4377,11 @@ initState();const restored=loadState();migrateAuditChain();if(restored)audit('Re
  setTimeout(()=>{clearInterval(iv);finish();},4200);
 })();
 setTimeout(liveTick,3500);
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__aegisInstallPrompt=e;});
+window.addEventListener("offline",()=>toast("Offline — cached shell + last feed data","crit"));
+window.addEventListener("online",()=>{toast("Back online — refreshing feeds","ok");refreshLive(false);});
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1"))
+ navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>

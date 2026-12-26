@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
 [![Real data](https://img.shields.io/badge/REAL%20ANONYMISED%20DATA-ULB%202013-green.svg)](#-real-dataset-no-demo-seed)
 
-**A defensive security command center running on real anonymised bank-fraud data** — fraud detection, login guarding, phishing checks, log analysis, incident management and training in one web app, with an **hourly-updated live cyber-attack globe**. No backend, no uploads, no tracking: your data never leaves your browser (the app only fetches this site's own `data/live-attacks.json`, plus Google Fonts).
+**A defensive security command center running on real anonymised bank-fraud data** — fraud detection, login guarding, phishing checks, log analysis, incident management and training in one web app, with an **hourly-updated live cyber-attack globe**. No backend, no uploads, no tracking: your data never leaves your browser (the app fetches this site's own `data/live-attacks.json` and Google Fonts; two user-triggered tools below make privacy-preserving lookups — a 5-character password-hash prefix and public DNS TXT/MX queries).
 
 **▶️ Live app:** https://itspsr.github.io/aegis-bank-cyber-defense/
 **📊 Full-dataset report:** [REPORT.md](REPORT.md) · **🗂️ Sample data:** [data/ulb-creditcard-sample.csv](data/ulb-creditcard-sample.csv)
@@ -47,9 +47,34 @@ Sources (each optional — one failing keeps its last-good slice and never break
 
 Globe markers sit at **country centroids** (approximate), sized by claimed victims (7d) + online C2; arcs toward India are **schematic direction only** — the feeds contain no attack paths. Country is the victim/C2 country as reported by each feed.
 
-**Privacy:** the browser only fetches `data/live-attacks.json` from the same origin (plus Google Fonts). Imported/user data is never sent anywhere. **To disable the hourly updates:** delete or disable `.github/workflows/update-attacks.yml` in the repo's Actions tab — the app keeps working from the last committed JSON / cache / snapshot. Note: GitHub pauses scheduled workflows in public repos after **60 days without repository activity**; any push re-enables them.
+**Privacy:** by default the browser only fetches `data/live-attacks.json` from the same origin (plus Google Fonts). Imported/user data is never sent anywhere. The only exceptions are two tools you explicitly click: the Password Breach Checker sends just the first 5 hex characters of a locally computed SHA-1 (k-anonymity) to `api.pwnedpasswords.com`, and the Domain Security Checker sends public DNS TXT/MX queries for a domain you enter to `cloudflare-dns.com` (DNS-over-HTTPS). Both hosts are the only additions to the CSP `connect-src`. **To disable the hourly updates:** delete or disable `.github/workflows/update-attacks.yml` in the repo's Actions tab — the app keeps working from the last committed JSON / cache / snapshot. Note: GitHub pauses scheduled workflows in public repos after **60 days without repository activity**; any push re-enables them.
 
 The Attack Simulator remains the **only** synthetic-event source, clearly labelled training-only, so the real dataset is never polluted with invented attacks. Academy lessons/quiz also remain.
+
+## 🚀 Top-20 upgrade (India + SOC Tools + ML + PWA)
+
+Fifteen modules now (new: **SOC Tools**), all real/workable, no dead buttons:
+
+1. **India Threat Panel** (Command + Threat Intel) — India claimed victims, phishing domains impersonating Indian bank/UPI brands (keyword match on the loaded sample, defanged, cap disclosed), CERT-In / 1930 / cybercrime.gov.in actions.
+2. **Brand Watchlist** — fuzzy/typosquat matching of your brand against the phishing-domain sample, rechecked hourly, alerts on new look-alikes.
+3. **UPI QR / UPI ID Checker** — local parse of `upi://pay` payloads: collect-request, pre-filled amount, refund/KYC keywords, payee-name mismatch. Never opens a payment app.
+4. **Hindi/Hinglish mode** — nav, headings, key buttons/verdicts translated (dictionary-based; long copy falls back to English, disclosed in Settings).
+5. **Incident Playbooks (India)** — ransomware, BEC, UPI fraud, digital arrest, phishing breach, insider; tick state saved; CERT-In 6-hour + 1930 steps.
+6. **Bulk Lookup** — up to 500 mixed indicators pasted/uploaded, local verdict table, formula-safe CSV export, defanged URLs.
+7. **Watchlist Alerts** — watch IPs/domains/CVEs; hourly refresh diffs listing status and alerts (toast + sidebar badge) on new listings.
+8. **Threat Trends** — the hourly updater now records one history entry per day (90 kept) inside `data/live-attacks.json`; charts grow from real values only, no backfill.
+9. **Asset–CVE Matcher** — paste/upload software inventory, matched by product name against KEV+EPSS+NVD watch (version-range limits disclosed).
+10. **Sigma / YARA Generator** — indicator → escaped Sigma YAML + YARA rule, copy/download.
+11. **Password Breach Checker** — HIBP Pwned Passwords k-anonymity: SHA-1 computed locally, only the 5-char prefix sent, input cleared, nothing stored/logged.
+12. **Email Header Analyzer** — SPF/DKIM/DMARC, From vs Reply-To/Return-Path mismatches, free-mail brand impersonation, all local.
+13. **Domain Security Checker** — MX/SPF/DMARC/DKIM via Cloudflare DNS-over-HTTPS for a domain you enter; grade + fixes. Public DNS only, no probing.
+14. **Typosquat Generator** — omission/swap/doubling/homoglyph/keyword/TLD variants cross-checked against the phishing sample, defanged, exportable.
+15. **File Hash Tool** — local SHA-256/SHA-1 of an uploaded file, EICAR signature + your own persisted hash blocklist. Honest limit: no public malware-hash feed loaded (MalwareBazaar needs an auth key).
+16. **ML Fraud Model** — logistic regression trained offline on the ULB sample (log-amount, V14, micro-amount, odd-hour, capped amount; only V14 is retained in the sample). Held-out test (n=799, 98 fraud, seed-42 split): **AUC 0.975, @0.5 precision 75.4% / recall 90.8%**. In-app threshold slider with live confusion matrix vs the rule engine. Enriched sample + 2013 data — teaching model, not production defence.
+17. **Transaction Anomaly Analytics** — amount distribution, velocity, odd-hour share, z-score outliers, hour chart over loaded transactions.
+18. **SOC Daily Briefing** — one-click Markdown briefing (feeds, India, patch-first CVEs, incidents, alerts), copy/download/print.
+19. **MITRE ATT&CK Mapping** — incidents + simulator scenarios mapped to 10 techniques with a coverage grid and drill-down.
+20. **PWA + Offline** — `manifest.webmanifest` + `sw.js` + icons; installable, app shell cached, feed data network-first with cache fallback, offline/online toasts.
 
 ## ✨ Modules
 

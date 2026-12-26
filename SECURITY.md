@@ -27,9 +27,10 @@ data from any real bank in a report.
 
 AEGIS is a **defensive, local-only** tool:
 
-- It runs entirely in your browser (single static file + one same-origin
-  JSON feed). Your imported/added data stays in `localStorage` and is
-  never uploaded.
+- It runs entirely in your browser (static app + one same-origin JSON
+  feed + PWA service worker caching the shell/last feed data). Your
+  imported/added data stays in `localStorage` and is never uploaded,
+  except the two explicit lookups described under Built-in protections.
 - It is **not connected to any real bank** and cannot block attackers on
   any bank's server. The Blocklist / Firewall module only *generates*
   rules for a server you own or are authorised to administer; you review
@@ -47,8 +48,14 @@ against a real bank's infrastructure — it cannot and will not.
 
 ## Built-in protections (summary)
 
-- Strict Content-Security-Policy (`connect-src 'self'` — the page can
-  only fetch its own origin), `referrer: no-referrer`.
+- Strict Content-Security-Policy. `connect-src` allows `'self'` plus
+  exactly two user-triggered lookup hosts: `https://api.pwnedpasswords.com`
+  (Password Breach Checker — k-anonymity: only the first 5 hex chars of a
+  locally computed SHA-1 are sent; the password/full hash never leave the
+  browser and are never stored or logged) and `https://cloudflare-dns.com`
+  (Domain Security Checker — public DNS TXT/MX queries via DNS-over-HTTPS
+  for a domain the user enters; no port scans or probing). Plus Google
+  Fonts for type. `referrer: no-referrer`.
 - XSS escaping of all feed/imported/user strings; prototype-pollution
   guard on JSON imports; CSV formula-injection escaping on exports;
   control-character stripping before rendering/exporting rules.

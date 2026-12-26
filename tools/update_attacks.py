@@ -361,6 +361,68 @@ def last_good_slice(previous, source):
     return None
 
 
+# Daily totals history: one entry per UTC date, carried forward from the
+# previous output, capped at the last 90 days. Only real totals from an
+# actual run are ever recorded -- past days are never invented/backfilled.
+HISTORY_FIELDS = ("victims_24h", "victims_7d", "phishing_domains",
+                  "kev_7d", "c2_online", "breaches_30d", "indicators_loaded")
+HISTORY_MAX_ENTRIES = 90
+
+
+def _history_int(value):
+    """Return a sanitised non-negative int, or None if not a valid count."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if not isinstance(value, int):
+        return None
+    return max(0, min(value, 10 ** 9))
+
+
+def _sanitise_history_entry(entry):
+    """Validate one carried history entry; return a clean copy or None."""
+    if not isinstance(entry, dict):
+        return None
+    date = entry.get("date")
+    if not isinstance(date, str):
+        return None
+    try:
+        parsed = datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        return None
+    if parsed.strftime("%Y-%m-%d") != date:  # reject e.g. 2026-2-3
+        return None
+    clean_entry = {"date": date}
+    for field in HISTORY_FIELDS:
+        value = _history_int(entry.get(field))
+        if value is None:
+            return None
+        clean_entry[field] = value
+    return clean_entry
+
+
+def build_history(now, previous, totals):
+    """Carry forward valid previous history and upsert today's totals.
+
+    One entry per UTC date (a same-date entry is replaced by the latest
+    run's totals), sorted ascending by date, capped at the last 90.
+    """
+    by_date = {}
+    carried = (previous or {}).get("history")
+    if isinstance(carried, list):
+        for entry in carried:
+            clean_entry = _sanitise_history_entry(entry)
+            if clean_entry is not None:
+                by_date[clean_entry["date"]] = clean_entry
+    today = now.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    entry = {"date": today}
+    for field in HISTORY_FIELDS:
+        entry[field] = _history_int(totals.get(field)) or 0
+    by_date[today] = entry
+    return [by_date[date] for date in sorted(by_date)][-HISTORY_MAX_ENTRIES:]
+
+
 def build(now, previous):
     sources, slices, any_ok = {}, {}, False
     for name, fetcher in FETCHERS.items():
@@ -395,6 +457,19 @@ def build(now, previous):
     rw = slices.get("ransomware_live") or {}
     fe = slices.get("feodo_tracker") or {}
     kev = slices.get("cisa_kev") or {}
+    totals = {
+        "victims_24h": rw.get("victims_24h", 0),
+        "victims_7d": rw.get("victims_7d", 0),
+        "c2_online": fe.get("c2_online", 0),
+        "c2_total": fe.get("c2_total", 0),
+        "kev_7d": kev.get("kev_7d", 0),
+        "kev_14d": kev.get("kev_14d", 0),
+        "sources_live": sum(1 for r in _full_registry(sources, intel_registry) if r["ok"]),
+        "sources_total": len(SOURCE_META),
+        "indicators_loaded": len(intel.get("ip_index", {})),
+        "phishing_domains": (intel.get("phishing") or {}).get("total_domains", 0),
+        "breaches_30d": (intel.get("breaches") or {}).get("added_30d", 0),
+    }
     return {
         "generated_at": now.isoformat(),
         "note": ("Claimed ransomware victims are unverified leak-site claims "
@@ -404,19 +479,8 @@ def build(now, previous):
                  "defensive blocklists — verify before blocking. "
                  "KEV = CISA Known Exploited Vulnerabilities."),
         "sources": sources,
-        "totals": {
-            "victims_24h": rw.get("victims_24h", 0),
-            "victims_7d": rw.get("victims_7d", 0),
-            "c2_online": fe.get("c2_online", 0),
-            "c2_total": fe.get("c2_total", 0),
-            "kev_7d": kev.get("kev_7d", 0),
-            "kev_14d": kev.get("kev_14d", 0),
-            "sources_live": sum(1 for r in _full_registry(sources, intel_registry) if r["ok"]),
-            "sources_total": len(SOURCE_META),
-            "indicators_loaded": len(intel.get("ip_index", {})),
-            "phishing_domains": (intel.get("phishing") or {}).get("total_domains", 0),
-            "breaches_30d": (intel.get("breaches") or {}).get("added_30d", 0),
-        },
+        "totals": totals,
+        "history": build_history(now, previous, totals),
         "by_country": merged[:60],
         "recent_victims": rw.get("recent", [])[:30],
         "kev_recent": kev.get("recent", [])[:20],
