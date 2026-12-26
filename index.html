@@ -148,6 +148,7 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
  #clock{display:none}
  #topbar{padding:8px 12px;gap:8px}
  #topbar select{max-width:132px;padding:6px 8px}
+ #topbar{flex-wrap:wrap}.badge{white-space:normal;text-align:center;line-height:1.35}
 }
 @media(min-width:881px) and (max-width:1180px){.g3{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}#ticker span{animation:none;padding-left:0}}
@@ -169,7 +170,7 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
   <div id="mainWrap">
     <header id="topbar"></header>
     <main id="main" tabindex="-1"></main>
-    <footer>AEGIS is a defensive training prototype for a fictional bank. All people, accounts and events are simulated. It never scans, contacts or attacks real systems, and never asks for real banking details. <span class="badge">DEMO – SIMULATED DATA</span></footer>
+    <footer>AEGIS is a defensive, local-only tool. Seed people/accounts/events are simulated; anything you import or add stays only in this browser. It never scans, contacts or attacks real systems, and never asks for real banking credentials, OTP or PIN. <span class="badge">DEMO – SIMULATED DATA</span></footer>
   </div>
 </div>
 <div id="modalWrap" role="dialog" aria-modal="true"></div>
@@ -178,16 +179,19 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 <script>
 "use strict";
 /* ============================================================
-   AEGIS – Bank Cyber Defense Command Center (prototype)
+   AEGIS – Bank Cyber Defense Command Center v2 (real local tool)
    Architecture (single-file build of the modular design):
      1. Utilities + icons
      2. Detection engines  (Fraud / Login / Phishing / Log / Rules)
         — pure functions, no UI code, separately testable
-     3. Shared state store (in-memory; resets on reload)
+     3. Shared state store (versioned, persisted in localStorage)
      4. UI components + 12 page renderers
      5. Action delegation, live simulation loop, boot
-   Defensive use only. No network calls are made to any bank,
-   scanner or target. Pasted links are analysed as text only.
+   Defensive/local use only. User-imported data is parsed and stored
+   only in this browser (localStorage). No network calls are made to
+   any bank, scanner or target (Google Fonts excepted). Pasted links
+   are analysed as text only and never opened. Never import real
+   customer PII or enter real banking credentials/OTP/PIN here.
    ============================================================ */
 
 /* ---------- 1. Utilities ---------- */
@@ -222,7 +226,7 @@ const icon=(n,s=19)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill
    Each factor returns points + a plain-language explanation so an
    analyst can see exactly why a transaction was allowed / checked / held. */
 const FraudEngine={
- score(tx,cust,settings,rules){
+ score(tx,cust,settings,rules,blockList,allowList){
   const f=[];const ratio=tx.amount/Math.max(1,cust.avg);
   let amtPts=ratio>5?30:ratio>3?22:ratio>2?14:ratio>1.5?7:0;
   f.push({label:"Amount vs customer average",points:amtPts,detail:inr(tx.amount)+" is "+ratio.toFixed(1)+"× the usual "+inr(cust.avg)});
@@ -234,15 +238,33 @@ const FraudEngine={
   f.push({label:"Beneficiary",points:tx.newBeneficiary?14:0,detail:tx.newBeneficiary?"New beneficiary: "+tx.beneficiary:"Known beneficiary: "+tx.beneficiary});
   f.push({label:"High-value transfer",points:tx.amount>100000?10:tx.amount>50000?5:0,detail:tx.amount>50000?"Above ₹50,000 enhanced-monitoring line":"Below ₹50,000"});
   let score=clamp(f.reduce((a,x)=>a+x.points,0),0,100);
-  // Rule Builder rules can raise (never lower) the score.
-  (rules||[]).filter(r=>r.enabled).forEach(r=>{
-    if(RuleEngine.matches(r,tx)){
-      const floor=r.action==="hold"?85:r.action==="block"?100:55;
-      if(floor>score){f.push({label:"Rule: "+r.name,points:floor-score,detail:"Matched custom rule → "+r.action.toUpperCase()});score=floor;}
-      else f.push({label:"Rule: "+r.name,points:0,detail:"Matched custom rule (score already higher)"});
-    }});
-  const verdict=score>=settings.holdAt?"hold":score>=settings.otpAt?"otp":"allow";
-  return {score,verdict,factors:f};
+  tx.score=score; // so rules on the "score" field can match
+  // Allow list: trusted customer/device/beneficiary lowers the score.
+  const listHit=list=>(list||[]).map(x=>String(x.value||"").toLowerCase()).filter(Boolean)
+    .find(v=>[tx.customer,tx.custId,tx.device,tx.beneficiary,tx.city].some(x=>String(x||"").toLowerCase()===v));
+  const allowHit=listHit(allowList);
+  if(allowHit&&score>0){const cut=Math.min(15,score);f.push({label:"Allow list",points:-cut,detail:"“"+allowHit+"” is allow-listed"});score-=cut;tx.score=score;}
+  // Enabled Rule Builder rules actually fire on live/manual/imported tx.
+  // Precedence: block > hold > otp > allow. Allow only wins if nothing
+  // stronger fired; hold/otp raise the score to at least the threshold.
+  const fired=[];
+  (rules||[]).filter(r=>r.enabled).forEach(r=>{if(RuleEngine.matches(r,tx))fired.push(r);});
+  let forced=null;
+  const rank={allow:1,otp:2,hold:3,block:4};
+  fired.forEach(r=>{if(!forced||rank[r.action]>rank[forced])forced=r.action;});
+  fired.forEach(r=>f.push({label:"Rule fired: "+r.name,points:0,
+    detail:RuleEngine.describe(r)+(r.action===forced?" → outcome forced to "+r.action.toUpperCase():" (overridden by stronger rule)")}));
+  if(forced==="block")score=100;
+  else if(forced==="hold")score=Math.max(score,settings.holdAt,85);
+  else if(forced==="otp")score=Math.max(score,settings.otpAt,55);
+  else if(forced==="allow")score=Math.min(score,Math.max(0,settings.otpAt-1));
+  score=clamp(score,0,100);tx.score=score;
+  // Block list: matching customer/device/beneficiary/city is blocked outright.
+  const blockHit=listHit(blockList);
+  if(blockHit){f.push({label:"Block list",points:100-score,detail:"“"+blockHit+"” is block-listed → transaction blocked"});score=100;forced="block";}
+  const verdict=forced==="allow"?"allow":forced==="otp"&&score<settings.holdAt?"otp"
+    :score>=settings.holdAt?"hold":score>=settings.otpAt?"otp":"allow";
+  return {score,verdict,factors:f,rulesFired:fired.map(r=>r.name),forcedAction:forced};
  },
  verdictLabel:v=>v==="hold"?"HOLD":v==="otp"?"OTP CHECK":"ALLOW",
  verdictPill:v=>v==="hold"?"r":v==="otp"?"a":"g"
@@ -262,15 +284,22 @@ const RuleEngine={
 };
 /* LoginEngine: brute force, credential stuffing, impossible travel, new device */
 const LoginEngine={
- analyse(attempts){
-  const findings=[];
+ analyse(attempts,settings){
+  const findings=[];settings=settings||{};
+  const bruteN=settings.bruteThreshold||5,bruteWin=(settings.bruteWindowMin||1)*60000,stuffN=settings.stuffingThreshold||4;
   const byUser={};attempts.filter(a=>!a.success).forEach(a=>{(byUser[a.user]=byUser[a.user]||[]).push(a)});
   Object.entries(byUser).forEach(([u,list])=>{
-    for(let i=0;i<list.length;i++){const win=list.filter(a=>a.time-list[i].time>=0&&a.time-list[i].time<=60000);
-      if(win.length>=5){findings.push({type:"Brute force",level:"r",user:u,detail:win.length+" failed logins within 1 minute from "+win[0].ip,time:win[win.length-1].time});break;}}
+    for(let i=0;i<list.length;i++){const win=list.filter(a=>a.time-list[i].time>=0&&a.time-list[i].time<=bruteWin);
+      if(win.length>=bruteN){findings.push({type:"Brute force",level:"r",user:u,detail:win.length+" failed logins within "+(settings.bruteWindowMin||1)+" minute(s) from "+win[0].ip+" (threshold "+bruteN+")",time:win[win.length-1].time});break;}}
   });
-  const byHash={};attempts.filter(a=>!a.success).forEach(a=>{(byHash[a.pwdHash]=byHash[a.pwdHash]||new Set()).add(a.user)});
-  Object.entries(byHash).forEach(([h,users])=>{if(users.size>=4)findings.push({type:"Credential stuffing",level:"r",user:[...users].join(", "),detail:"One password (hash "+h+") tried across "+users.size+" accounts",time:Date.now()});});
+  const byHash={};attempts.filter(a=>!a.success&&a.pwdHash&&a.pwdHash!=="—").forEach(a=>{(byHash[a.pwdHash]=byHash[a.pwdHash]||new Set()).add(a.user)});
+  Object.entries(byHash).forEach(([h,users])=>{if(users.size>=stuffN)findings.push({type:"Credential stuffing",level:"r",user:[...users].join(", "),detail:"One password (hash "+h+") tried across "+users.size+" accounts",time:Date.now()});});
+  // Imported logs rarely carry a password hash: same source IP failing
+  // against many accounts is the same credential-stuffing pattern.
+  const byIp={};attempts.filter(a=>!a.success&&a.ip).forEach(a=>{(byIp[a.ip]=byIp[a.ip]||new Set()).add(a.user)});
+  Object.entries(byIp).forEach(([ip,users])=>{if(users.size>=stuffN&&!findings.some(f=>f.type==="Credential stuffing"&&f.detail.includes(ip)))
+    findings.push({type:"Credential stuffing",level:"r",user:[...users].join(", "),detail:"Failed logins from "+ip+" across "+users.size+" accounts",time:Math.max(...attempts.filter(a=>a.ip===ip).map(a=>a.time))});});
+  attempts.filter(a=>a.blocked).slice(0,6).forEach(a=>findings.push({type:"Block-listed attempt",level:"r",user:a.user,detail:"Blocked by block list ("+(a.ip||a.user)+") in "+a.city,time:a.time}));
   const ok=attempts.filter(a=>a.success).sort((a,b)=>a.time-b.time);
   for(let i=1;i<ok.length;i++){if(ok[i].user===ok[i-1].user&&ok[i].city!==ok[i-1].city&&(ok[i].time-ok[i-1].time)<3600000)
     findings.push({type:"Impossible travel",level:"a",user:ok[i].user,detail:ok[i-1].city+" → "+ok[i].city+" in "+Math.max(1,Math.round((ok[i].time-ok[i-1].time)/60000))+" min",time:ok[i].time});}
@@ -368,9 +397,11 @@ function makeTx(cust,opts){
   city:opts.city||cust.city,device:opts.device||cust.device,
   newDevice:!!opts.newDevice,newLocation:!!opts.newLocation,newBeneficiary:!!opts.newBeneficiary,
   hour:opts.hour!==undefined?opts.hour:new Date(now).getHours(),rapid:opts.rapid||ri(0,1),status:"Pending"};
- const r=FraudEngine.score(tx,cust,S.settings,S.rules);
- tx.score=r.score;tx.verdict=r.verdict;tx.factors=r.factors;
- tx.status=tx.verdict==="hold"?"Held":tx.verdict==="otp"?"OTP Check":"Allowed";
+ tx.source=opts.source||"simulated";
+ const r=FraudEngine.score(tx,cust,S.settings,S.rules,S.blockList,S.allowList);
+ tx.score=r.score;tx.verdict=r.verdict;tx.factors=r.factors;tx.rulesFired=r.rulesFired;tx.forcedAction=r.forcedAction;
+ r.rulesFired.forEach(n=>{const rule=S.rules.find(x=>x.name===n);if(rule)rule.hits=(rule.hits||0)+1;});
+ tx.status=r.forcedAction==="block"?"Blocked":tx.verdict==="hold"?"Held":tx.verdict==="otp"?"OTP Check":"Allowed";
  return tx;
 }
 function addEvent(type,msg,level){S.events.unshift({id:evtSeq++,time:Date.now(),type,msg,level:level||"c"});S.events=S.events.slice(0,60);}
@@ -386,15 +417,50 @@ function checklistFor(type){
  if(/flood|traffic|ddos/i.test(type))return ["Confirm traffic anomaly vs normal baseline","Enable rate-limiting / WAF flood rules","Scale or shed non-critical traffic","Keep core banking APIs prioritised","Monitor error rates and latency","Stand down mitigations gradually","Review capacity and update runbook"];
  return base;
 }
-function audit(action){S.audit.unshift({time:Date.now(),role:S.role,action});S.audit=S.audit.slice(0,200);}
+function audit(action){S.audit.unshift({time:Date.now(),role:S.role,action});S.audit=S.audit.slice(0,300);saveState();}
+const badgeText=()=>S&&S.hasUserData?"LOCAL DATA – STAYS IN YOUR BROWSER":"DEMO – SIMULATED DATA";
+function markUserData(){if(!S.hasUserData){S.hasUserData=true;}}
+/* ---------- Persistence (localStorage, versioned) ----------
+   One shared store under aegis-v2-state. Corrupt/old data falls back
+   to the demo seed instead of crashing. Nothing leaves the browser. */
+const STORE_KEY="aegis-v2-state";let saveTimer=null;
+function serializeState(){
+ return {app:"AEGIS",version:2,savedAt:new Date().toISOString(),hasUserData:!!S.hasUserData,
+  role:S.role,theme:S.theme,sound:S.sound,collapsed:S.collapsed,settings:S.settings,
+  customers:S.customers,transactions:S.transactions.slice(0,300),logins:S.logins.slice(0,300),
+  sessions:S.sessions,incidents:S.incidents,events:S.events.slice(0,60),audit:S.audit.slice(0,300),
+  allowList:S.allowList,blockList:S.blockList,locks:S.locks,phishHistory:S.phishHistory.slice(0,50),
+  logResult:S.logResult,logName:S.logName,logHistory:(S.logHistory||[]).slice(0,20),rules:S.rules,
+  health:S.health,stats:S.stats,sparks:S.sparks,hourly:S.hourly,attackTypes:S.attackTypes,quizBest:S.quizBest,
+  academy:{lessonsDone:S.ui.lessonsDone,quizAnswers:S.ui.quizAnswers,quizSubmitted:S.ui.quizSubmitted},
+  seq:{tx:txSeq,inc:incSeq,evt:evtSeq}};}
+function saveState(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{
+  localStorage.setItem(STORE_KEY,JSON.stringify(serializeState()));}catch(e){/* storage full/blocked: app keeps working in-memory */}},250);}
+function applyState(d){
+ if(!d||d.app!=="AEGIS"||d.version!==2)throw new Error("Not an AEGIS v2 state");
+ ["customers","transactions","logins","incidents","rules","allowList","blockList","audit"].forEach(k=>{
+  if(!Array.isArray(d[k]))throw new Error("Missing "+k);});
+ initState({role:d.role,theme:d.theme,sound:d.sound});
+ Object.assign(S,{hasUserData:!!d.hasUserData,collapsed:!!d.collapsed,settings:Object.assign(S.settings,d.settings||{}),
+  customers:d.customers,transactions:d.transactions,logins:d.logins,sessions:d.sessions||S.sessions,
+  incidents:d.incidents,events:d.events||S.events,audit:d.audit,allowList:d.allowList,blockList:d.blockList,
+  locks:d.locks||{},phishHistory:d.phishHistory||[],logResult:d.logResult||null,logName:d.logName||"",
+  logHistory:d.logHistory||[],rules:d.rules,health:d.health??S.health,stats:d.stats||S.stats,
+  sparks:d.sparks||S.sparks,hourly:d.hourly||S.hourly,attackTypes:d.attackTypes||S.attackTypes,quizBest:d.quizBest??null});
+ if(d.academy){S.ui.lessonsDone=d.academy.lessonsDone||{};S.ui.quizAnswers=d.academy.quizAnswers||{};S.ui.quizSubmitted=!!d.academy.quizSubmitted;}
+ if(d.seq){txSeq=d.seq.tx||txSeq;incSeq=d.seq.inc||incSeq;evtSeq=d.seq.evt||evtSeq;}
+ S.simRunning=false;S.ui.selectedTx=null;S.ui.selectedInc=null;S.ui.manualResult=null;S.ui.phishResult=null;
+}
+function loadState(){try{const raw=localStorage.getItem(STORE_KEY);if(!raw)return false;
+  applyState(JSON.parse(raw));return true;}catch(e){try{localStorage.removeItem(STORE_KEY);}catch(_){}return false;}}
 function initState(keep){
  _seed=42;txSeq=9000;incSeq=300;evtSeq=1;
  S={page:"command",role:keep?.role||"Admin",theme:keep?.theme||"cyber",sound:keep?.sound||false,collapsed:false,
-  settings:{otpAt:40,holdAt:70,lockMinutes:15,bruteThreshold:5},
+  settings:{otpAt:40,holdAt:70,lockMinutes:15,bruteThreshold:5,bruteWindowMin:1,stuffingThreshold:4},
   customers:makeCustomers(),transactions:[],logins:[],sessions:[],incidents:[],events:[],audit:[],
   allowList:[{value:"203.0.113.10",note:"Head-office VPN (demo)"},{value:"priya.nair",note:"VIP support verified"}],
   blockList:[{value:"198.51.100.77",note:"Known credential-stuffing source (demo)"}],
-  locks:{},phishHistory:[],logResult:null,logName:"",simLog:[],simRunning:false,
+  locks:{},phishHistory:[],logResult:null,logName:"",logHistory:[],simLog:[],simRunning:false,hasUserData:false,
   rules:[
    {id:"R1",name:"High value + new device",field:"amount",op:">",value:50000,andFlag:"newDevice",action:"hold",enabled:true,hits:14},
    {id:"R2",name:"Deep-night large UPI",field:"amount",op:">",value:25000,andFlag:"newBeneficiary",action:"otp",enabled:true,hits:31},
@@ -407,7 +473,7 @@ function initState(keep){
   ui:{fraudQ:"",fraudChannel:"All",fraudVerdict:"All",paused:false,speed:1,selectedTx:null,manualResult:null,
       incFilter:"All",selectedInc:null,selectedCust:null,reportMode:"daily",printView:false,
       phishInput:"",phishResult:null,logFilter:"All",quizAnswers:{},quizSubmitted:false,lessonsDone:{},
-      ruleEdit:null,ruleTest:null,custQ:""},
+      ruleEdit:null,ruleTest:null,custQ:"",importMsg:"",loginImportMsg:"",confirm:null},
   quizBest:null};
  // seed transactions (mix of normal + risky)
  for(let i=0;i<38;i++){const c=pick(S.customers);const risky=rnd()<0.34;
@@ -475,7 +541,7 @@ const PAGES=[["command","Command Center","grid"],["fraud","Fraud Detector","acti
  ["incidents","Incident Center","alert"],["customers","Customer Profiles","users"],["rules","Rule Builder","sliders"],
  ["reports","Reports","chart"],["academy","Academy","book"],["settings","Settings & Roles","gear"]];
 const pageTitle=id=>(PAGES.find(p=>p[0]===id)||[])[1]||id;
-function head(title,sub){return '<div class="page-head"><div class="grow"><h1>'+title+'</h1><p>'+sub+'</p></div><span class="badge">DEMO – SIMULATED DATA</span></div>';}
+function head(title,sub){return '<div class="page-head"><div class="grow"><h1>'+title+'</h1><p>'+sub+'</p></div><span class="badge">'+badgeText()+'</span></div>';}
 function spark(data,color){const w=150,h=38,mx=Math.max(...data),mn=Math.min(...data);
  const pts=data.map((v,i)=>(i/(data.length-1)*w)+","+(h-3-((v-mn)/Math.max(1,mx-mn))*(h-8))).join(" ");
  return '<svg width="100%" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.2"/><polyline points="0,'+h+' '+pts+' '+w+','+h+'" fill="'+color+'" opacity="0.12" stroke="none"/></svg>';}
@@ -520,7 +586,7 @@ function pageCommand(){
  const top=[...S.customers].map(c=>{const txs=S.transactions.filter(t=>t.custId===c.id);
    return {c,max:txs.length?Math.max(...txs.map(t=>t.score)):0,held:txs.filter(t=>t.status==="Held").length};})
    .sort((a,b)=>b.max-a.max).slice(0,5);
- return head("COMMAND CENTER","Live defensive posture of fictional AEGIS Bank. Every number below is simulated and updates as the demo stream runs.")
+ return head("COMMAND CENTER","Live defensive posture. Seed numbers are simulated; imported/added data is yours and stays in this browser.")
  +'<div class="grid g5" style="margin-bottom:16px">'
  +kpi("Transactions today",{raw:S.stats.baseTx+S.transactions.length,text:num(S.stats.baseTx+S.transactions.length)},"▲ live stream running",S.sparks.tx,"#00e5ff","activity")
  +kpi("Threats detected",{raw:threats,text:num(threats)},open+" incidents open",S.sparks.threats,"#ff2ea6","alert")
@@ -581,7 +647,7 @@ function txRow(tx){
  +ring(tx.score,56)
  +'<div class="grow"><b>'+esc(tx.customer)+'</b> <span class="dim mono small">'+tx.id+'</span>'+(c&&c.frozen?' <span class="pill r">ACCOUNT FROZEN</span>':"")
  +'<div class="muted small">'+esc(tx.channel)+' → '+esc(tx.beneficiary)+' · '+esc(tx.city)+' · '+esc(tx.device)+'</div>'
- +'<div class="dim small mono">'+dateFmt(tx.time)+(tx.newDevice?' · <span style="color:var(--amber)">new device</span>':"")+(tx.newBeneficiary?' · <span style="color:var(--amber)">new beneficiary</span>':"")+'</div></div>'
+ +'<div class="dim small mono">'+dateFmt(tx.time)+(tx.source&&tx.source!=="simulated"?' · <span style="color:var(--cyan)">'+esc(tx.source)+'</span>':"")+(tx.rulesFired&&tx.rulesFired.length?' · <span style="color:var(--mag)">rule: '+esc(tx.rulesFired.join(", "))+'</span>':"")+(tx.newDevice?' · <span style="color:var(--amber)">new device</span>':"")+(tx.newBeneficiary?' · <span style="color:var(--amber)">new beneficiary</span>':"")+'</div></div>'
  +'<div style="text-align:right"><div class="orb" style="font-size:19px">'+inr(tx.amount)+'</div>'
  +'<span class="pill '+FraudEngine.verdictPill(tx.verdict)+'">'+FraudEngine.verdictLabel(tx.verdict)+'</span> '
  +'<span class="pill '+(tx.status==="Allowed"||tx.status==="Approved"?"g":tx.status==="Blocked"?"r":"a")+'">'+esc(tx.status)+'</span></div></div>';
@@ -593,7 +659,7 @@ function pageFraud(){
   &&(!u.fraudQ||(t.customer+t.id+t.beneficiary+t.city).toLowerCase().includes(u.fraudQ.toLowerCase())));
  const sel=S.transactions.find(t=>t.id===u.selectedTx)||list[0];
  const counts={allow:S.transactions.filter(t=>t.verdict==="allow").length,otp:S.transactions.filter(t=>t.verdict==="otp").length,hold:S.transactions.filter(t=>t.verdict==="hold").length};
- return head("FRAUD DETECTOR","Live simulated UPI, card, net-banking and ATM transactions. Score 0–"+(S.settings.otpAt-1)+" allow · "+S.settings.otpAt+"–"+(S.settings.holdAt-1)+" OTP check · "+S.settings.holdAt+"–100 hold. Click any transaction for the factor-by-factor explanation.")
+ return head("FRAUD DETECTOR","Live stream plus your imported UPI, card, net-banking and ATM transactions. Score 0–"+(S.settings.otpAt-1)+" allow · "+S.settings.otpAt+"–"+(S.settings.holdAt-1)+" OTP check · "+S.settings.holdAt+"–100 hold. Click any transaction for the factor-by-factor explanation.")
  +'<div class="panel" style="margin-bottom:16px"><div class="row spread">'
  +'<div class="row"><button class="btn sm '+(u.paused?"primary":"")+'" data-act="fraud-pause">'+icon(u.paused?"play":"pause",16)+' '+(u.paused?"Resume stream":"Pause stream")+'</button>'
  +'<label style="margin:0">Speed <select data-change="fraud-speed" aria-label="Stream speed">'+[1,2,4].map(s=>'<option value="'+s+'"'+(u.speed===s?" selected":"")+'>'+s+'×</option>').join("")+'</select></label>'
@@ -603,6 +669,12 @@ function pageFraud(){
  +'<div class="row" style="margin-top:12px"><input type="search" id="fraudQ" placeholder="Search customer, TXN id, beneficiary, city…" value="'+esc(u.fraudQ)+'" style="flex:1;min-width:200px" aria-label="Search transactions">'
  +'<select data-change="fraud-channel" aria-label="Channel filter"><option>All</option>'+CHANNELS.map(c=>'<option'+(u.fraudChannel===c?" selected":"")+'>'+c+'</option>').join("")+'</select>'
  +'<select data-change="fraud-verdict" aria-label="Verdict filter"><option value="All">All verdicts</option><option value="allow"'+(u.fraudVerdict==="allow"?" selected":"")+'>Allow</option><option value="otp"'+(u.fraudVerdict==="otp"?" selected":"")+'>OTP check</option><option value="hold"'+(u.fraudVerdict==="hold"?" selected":"")+'>Hold</option></select></div></div>'
+ +'<section class="panel" style="margin-bottom:16px"><h2>'+icon("download")+' Import your transactions (CSV / JSON)</h2>'
+ +'<p class="muted small" style="margin:4px 0 10px">Columns: <span class="mono">timestamp,customer,amount,channel,device,location,beneficiary</span> (aliases accepted). Rows are scored by the fraud engine + your enabled rules. Parsed locally, max 5 MB, bad rows skipped. <b style="color:var(--amber)">Never import real customer PII</b> — imported data stays only in this browser.</p>'
+ +'<div class="row"><input type="file" id="txFile" accept=".csv,.json" aria-label="Import transactions CSV or JSON" style="flex:1;min-width:220px;padding:9px;border:1px dashed var(--line);background:rgba(2,10,26,.6)">'
+ +'<button class="btn sm" data-act="tx-template">'+icon("download",15)+' Sample CSV template</button></div>'
+ +(u.importMsg?'<p class="small" style="color:var(--cyan);margin:10px 0 0">'+esc(u.importMsg)+'</p>':"")
+ +'</section>'
  +'<div class="grid" style="grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);align-items:start" id="fraudGrid">'
  +'<section class="panel"><h2>'+icon("activity")+' Transactions ('+list.length+')</h2><div class="list" id="txList">'
  +(list.length?list.slice(0,30).map(txRow).join(""):'<p class="muted">No transactions match these filters. Clear the search or wait for the live stream.</p>')
@@ -636,16 +708,21 @@ function pageFraud(){
 
 /* ---------- 7. Page: Login Guard ---------- */
 function pageLogin(){
- const findings=LoginEngine.analyse(S.logins);
+ const findings=LoginEngine.analyse(S.logins,S.settings);
  const now=Date.now();
  const locks=Object.entries(S.locks).filter(([,until])=>until>now);
- return head("LOGIN GUARD","Detects brute force (5 failures in 1 minute), one password tried across many accounts, impossible travel and new-device sign-ins. Attacker IPs below are documentation-range demo addresses.")
+ return head("LOGIN GUARD","Detects brute force ("+S.settings.bruteThreshold+" failures in "+(S.settings.bruteWindowMin||1)+" minute(s)), one password / source tried across many accounts, impossible travel and new-device sign-ins. Import your own login events below — analysis is local only.")
  +'<div class="grid g4" style="margin-bottom:16px">'
  +kpi("Login attempts (24h)",{raw:12480+S.logins.length,text:num(12480+S.logins.length)},"simulated",S.sparks.tx,"#00e5ff","lock")
  +kpi("Failed attempts",{raw:S.logins.filter(l=>!l.success).length,text:S.logins.filter(l=>!l.success).length},"in current window",S.sparks.threats,"#ffb300","alert")
  +kpi("Accounts locked",{raw:locks.length,text:locks.length},"auto-lock "+S.settings.lockMinutes+" min",S.sparks.blocked,"#ff3355","shield")
  +kpi("Active sessions",{raw:S.sessions.length,text:S.sessions.length},"end any session below",S.sparks.health,"#00ff9d","users")
- +'</div><div class="grid g2" style="align-items:start">'
+ +'</div><section class="panel" style="margin-bottom:16px"><h2>'+icon("download")+' Import login events (CSV / JSON)</h2>'
+ +'<p class="muted small" style="margin:4px 0 10px">Columns: <span class="mono">timestamp,account,ip,device,location,result</span> (success/failure). Detections re-run over imported + existing events; brute-force accounts auto-lock; block-listed IPs/accounts can never succeed. Max 5 MB, bad rows skipped, parsed locally. <b style="color:var(--amber)">No real credentials or PII.</b></p>'
+ +'<div class="row"><input type="file" id="loginFile" accept=".csv,.json" aria-label="Import login events CSV or JSON" style="flex:1;min-width:220px;padding:9px;border:1px dashed var(--line);background:rgba(2,10,26,.6)">'
+ +'<button class="btn sm" data-act="login-template">'+icon("download",15)+' Sample CSV template</button></div>'
+ +(S.ui.loginImportMsg?'<p class="small" style="color:var(--cyan);margin:10px 0 0">'+esc(S.ui.loginImportMsg)+'</p>':"")
+ +'</section><div class="grid g2" style="align-items:start">'
  +'<section class="panel"><h2>'+icon("alert")+' Detections</h2><div class="list">'
  +(findings.length?findings.slice(0,10).map(f=>'<div class="li"><span class="pill '+f.level+'">'+esc(f.type)+'</span><div class="grow"><b>'+esc(f.user)+'</b><div class="muted small">'+esc(f.detail)+'</div></div><span class="dim small mono">'+timeFmt(f.time)+'</span></div>').join(""):'<p class="muted">No attack patterns detected in the current window.</p>')
  +'</div>'
@@ -702,7 +779,7 @@ function pagePhishing(){
  +'<section class="panel"><h2>'+icon("file")+' Check history</h2><div class="list">'
  +(S.phishHistory.length?S.phishHistory.slice(0,12).map((h,i)=>'<div class="li clickable" data-act="phish-history" data-id="'+i+'" tabindex="0" role="button"><span class="pill '+h.level+'">'+h.score+'</span><div class="grow"><div style="word-break:break-word">'+esc(h.input.slice(0,110))+(h.input.length>110?"…":"")+'</div><div class="dim small mono">'+dateFmt(h.time)+' · '+esc(h.verdict)+'</div></div></div>').join("")
    :'<p class="muted">No checks yet this session.</p>')
- +'</div><p class="dim small">History lives only in this demo session and clears on reload. In an emergency in India, dial <b style="color:var(--amber)">1930</b> and report at cybercrime.gov.in.</p></section>'
+ +'</div>'+(S.phishHistory.length?'<button class="btn sm ghost" data-act="phish-clear-history" style="margin-bottom:10px">Clear history</button>':"")+'<p class="dim small">History is saved in this browser (localStorage) and survives reloads. In an emergency in India, dial <b style="color:var(--amber)">1930</b> and report at cybercrime.gov.in.</p></section>'
  +'</div><style>@media(max-width:980px){#phishGrid{grid-template-columns:1fr!important}}</style>';
 }
 
@@ -750,6 +827,8 @@ function pageLogs(){
      :'<p class="muted">No findings at this severity. Clean logs are good news — keep monitoring.</p>')+'</div>'
    +(r.findings.length?'<button class="btn danger" data-act="log-incident" style="margin-top:14px">Raise incident from findings</button>':"")
    :'<p class="muted">Findings will appear here with severity, the exact log line, and a suggested defence for each one.</p>')
+ +((S.logHistory&&S.logHistory.length)?'<h3 style="margin:18px 0 6px">Analysis history (saved in this browser)</h3><div class="list">'
+   +S.logHistory.slice(0,8).map((h,i)=>'<div class="li clickable" data-act="log-history-open" data-id="'+i+'" tabindex="0" role="button"><span class="pill '+(h.result.findings.length?"r":"g")+'">'+h.result.findings.length+' findings</span><div class="grow"><b>'+esc(h.name)+'</b><div class="dim small mono">'+dateFmt(h.time)+' · '+h.result.totalLines+' lines</div></div></div>').join("")+'</div>':"")
  +'</section></div>';
 }
 
@@ -819,6 +898,7 @@ function pageIncidents(){
  const counts=s=>S.incidents.filter(i=>i.status===s).length;
  const priPill=p=>p==="Critical"?"r":p==="High"?"a":p==="Medium"?"c":"n";
  return head("INCIDENT CENTER","Every alert in one place. Open an incident to assign it, work the response checklist, add notes and move it to Resolved.")
+ +'<div class="row" style="margin-bottom:12px"><button class="btn primary sm" data-act="inc-new">+ New incident</button></div>'
  +'<div class="tabs">'+["All","Open","Investigating","Resolved"].map(f=>'<button class="tab '+(u.incFilter===f?"on":"")+'" data-act="inc-filter" data-id="'+f+'">'+f+(f!=="All"?" ("+counts(f)+")":" ("+S.incidents.length+")")+'</button>').join("")+'</div>'
  +'<div class="grid" style="grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);align-items:start" id="incGrid">'
  +'<section class="panel"><h2>'+icon("alert")+' Incidents</h2><div class="list">'
@@ -833,13 +913,16 @@ function pageIncidents(){
    +'<div class="grid g2" style="gap:10px"><div><label>Status<select data-change="inc-status" style="width:100%">'
    +["Open","Investigating","Resolved"].map(s=>'<option'+(sel.status===s?" selected":"")+'>'+s+'</option>').join("")+'</select></label></div>'
    +'<div><label>Assignee<select data-change="inc-assignee" style="width:100%">'
-   +["Unassigned","Analyst — R. Kapoor","Analyst — S. Menon","Admin — You"].map(s=>'<option'+(sel.assignee===s?" selected":"")+'>'+s+'</option>').join("")+'</select></label></div></div>'
+   +["Unassigned","Analyst — R. Kapoor","Analyst — S. Menon","Admin — You"].map(s=>'<option'+(sel.assignee===s?" selected":"")+'>'+s+'</option>').join("")+'</select></label></div>'
+   +'<div><label>Priority<select data-change="inc-priority" style="width:100%">'
+   +["Critical","High","Medium","Low"].map(s=>'<option'+(sel.priority===s?" selected":"")+'>'+s+'</option>').join("")+'</select></label></div></div>'
    +'<h3 style="margin:18px 0 4px">Response checklist — '+esc(sel.type)+'</h3>'
    +sel.checklist.map((c,i)=>'<label class="check-item '+(c.done?"done":"")+'"><input type="checkbox" data-check="'+i+'" '+(c.done?"checked":"")+'><span>'+esc(c.text)+'</span></label>').join("")
    +'<div class="bar" style="margin:10px 0"><i style="width:'+Math.round(sel.checklist.filter(c=>c.done).length/sel.checklist.length*100)+'%;background:var(--green)"></i></div>'
    +'<h3 style="margin:16px 0 6px">Notes & timeline</h3><div class="list">'
    +[...sel.timeline].reverse().map(t=>'<div class="li"><span class="feed-dot" style="color:var(--cyan);background:currentColor"></span><div class="grow">'+esc(t.text)+'<div class="dim small mono">'+dateFmt(t.time)+'</div></div></div>').join("")
-   +'</div><div class="row" style="margin-top:12px"><input type="text" id="incNote" placeholder="Add an analyst note…" style="flex:1;min-width:180px"><button class="btn sm primary" data-act="inc-note">Add note</button></div>'
+   +'</div><div class="row" style="margin-top:12px"><button class="btn sm danger" data-act="inc-delete" data-id="'+sel.id+'">Delete incident</button></div>'
+   +'<div class="row" style="margin-top:12px"><input type="text" id="incNote" placeholder="Add an analyst note…" style="flex:1;min-width:180px"><button class="btn sm primary" data-act="inc-note">Add note</button></div>'
    +'</section>':'<section class="panel"><p class="muted">Select an incident.</p></section>')
  +'</div><style>@media(max-width:980px){#incGrid{grid-template-columns:1fr!important}}</style>';
 }
@@ -848,8 +931,8 @@ function pageIncidents(){
 function pageCustomers(){
  const u=S.ui;
  const list=S.customers.filter(c=>!u.custQ||(c.name+c.city+c.id).toLowerCase().includes(u.custQ.toLowerCase()));
- return head("CUSTOMER PROFILES","Fictional customers with masked account numbers. Freeze/unfreeze takes effect across the Fraud Detector instantly (Admin role).")
- +'<div class="panel" style="margin-bottom:16px"><input type="search" id="custQ" placeholder="Search name, city or customer ID…" value="'+esc(u.custQ)+'" style="width:100%" aria-label="Search customers"></div>'
+ return head("CUSTOMER PROFILES","Customers with masked account numbers (seed profiles are fictional; added/imported ones are yours and stay in this browser). Freeze/unfreeze takes effect across the Fraud Detector instantly (Admin role).")
+ +'<div class="panel" style="margin-bottom:16px"><div class="row"><input type="search" id="custQ" placeholder="Search name, city or customer ID…" value="'+esc(u.custQ)+'" style="flex:1;min-width:200px" aria-label="Search customers"><button class="btn primary sm" data-act="cust-add">+ Add customer</button></div></div>'
  +'<div class="grid g3">'
  +list.map(c=>{const txs=S.transactions.filter(t=>t.custId===c.id);const max=txs.length?Math.max(...txs.map(t=>t.score)):0;
   return '<section class="panel"><div class="row spread"><div><h3 style="font-size:20px;font-family:Rajdhani">'+esc(c.name)+'</h3>'
@@ -862,6 +945,7 @@ function pageCustomers(){
   +'<div class="factor"><span>Devices</span><span class="small muted" style="text-align:right">'+c.devices.map(esc).join("<br>")+'</span></div>'
   +'<div class="small dim" style="margin:10px 0 4px">Risk history (7 days)</div>'+spark(c.riskHistory,"#ffb300")
   +'<div class="row" style="margin-top:12px"><button class="btn sm" data-act="cust-open" data-id="'+c.id+'">Full profile</button>'
+  +'<button class="btn sm danger" data-act="cust-delete" data-id="'+c.id+'">Delete</button>'
   +(c.frozen?'<button class="btn sm primary" data-act="cust-unfreeze" data-id="'+c.id+'">Unfreeze</button>'
             :'<button class="btn sm danger" data-act="cust-freeze" data-id="'+c.id+'">'+icon("snow",15)+' Freeze</button>')
   +'</div></section>';}).join("")
@@ -871,7 +955,7 @@ function pageCustomers(){
 function customerModal(id){
  const c=custById(id);if(!c)return;const txs=S.transactions.filter(t=>t.custId===id);
  openModal('<div class="row spread"><h2 class="orb" style="color:var(--cyan)">'+esc(c.name)+'</h2><button class="btn sm ghost" data-act="modal-close" aria-label="Close">✕</button></div>'
- +'<span class="badge">DEMO – SIMULATED DATA</span>'
+ +'<span class="badge">'+badgeText()+'</span>'
  +'<div class="factor"><span>Customer ID / account</span><b class="mono">'+c.id+' · '+c.acct+'</b></div>'
  +'<div class="factor"><span>Segment / home city / since</span><b>'+esc(c.segment)+' · '+esc(c.city)+' · '+c.since+'</b></div>'
  +'<div class="factor"><span>Balance (demo)</span><b class="mono">'+inr(c.balance)+'</b></div>'
@@ -889,7 +973,7 @@ function customerModal(id){
 /* ---------- 13. Page: Rule Builder ---------- */
 function pageRules(){
  const u=S.ui,e=u.ruleEdit;
- return head("RULE BUILDER","Create IF → THEN defence rules, test them against past transactions before enabling, and switch them on or off. Rules can only raise a risk score, never lower it. (Admin role to change.)")
+ return head("RULE BUILDER","Create IF → THEN defence rules, test them against past transactions before enabling, and switch them on or off. Enabled rules fire on every live, manual and imported transaction and can force Allow / OTP / Hold / Block (strongest rule wins). (Admin role to change.)")
  +'<div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);align-items:start" id="ruleGrid">'
  +'<section class="panel"><h2>'+icon("sliders")+' Active rule set</h2><div class="list">'
  +S.rules.map(r=>'<div class="li"><button class="switch '+(r.enabled?"on":"")+'" data-act="rule-toggle" data-id="'+r.id+'" role="switch" aria-checked="'+r.enabled+'" aria-label="Toggle rule '+esc(r.name)+'"></button>'
@@ -915,7 +999,7 @@ function pageRules(){
  +'<div class="grid g2" style="gap:10px;margin-top:10px"><div><label>AND condition<select id="rAnd" style="width:100%">'
  +[["none","— none —"],["newDevice","New device"],["newLocation","New location"],["newBeneficiary","New beneficiary"]].map(o=>'<option value="'+o[0]+'"'+(e&&e.andFlag===o[0]?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label></div>'
  +'<div><label>THEN action<select id="rAction" style="width:100%">'
- +[["hold","Hold transaction"],["otp","OTP check"],["block","Block outright"]].map(o=>'<option value="'+o[0]+'"'+(e&&e.action===o[0]?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label></div></div>'
+ +[["hold","Hold transaction"],["otp","OTP check"],["block","Block outright"],["allow","Allow (trusted)"]].map(o=>'<option value="'+o[0]+'"'+(e&&e.action===o[0]?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label></div></div>'
  +'<p class="mono small" style="color:var(--cyan)" id="rulePreview"></p>'
  +'<div class="row"><button class="btn ghost" data-act="rule-preview">Preview + back-test</button>'
  +'<button class="btn primary" data-act="rule-save" style="flex:1">'+(e?"Save changes":"Create rule")+'</button>'
@@ -946,7 +1030,7 @@ function pageReports(){
  if(u.printView){
   return head("PRINTABLE REPORT","Clean summary view. Use your browser or device print option to save or print this page.")
   +'<div class="printable"><h2>AEGIS Bank — '+(u.reportMode==="daily"?"Daily":"Weekly")+' Security Report</h2>'
-  +'<p><b>DEMO – SIMULATED DATA.</b> Generated '+dateFmt(Date.now())+' for fictional AEGIS Bank.</p>'
+  +'<p><b>'+badgeText()+'.</b> Generated '+dateFmt(Date.now())+' for fictional AEGIS Bank.</p>'
   +'<p>Security score: <b>'+d.score+'/100</b> · Threat level: <b>'+threatLevel()[0]+'</b><br>'
   +'Transactions processed: <b>'+num(d.totalTx)+'</b> · Threats detected: <b>'+num(d.totalThreats)+'</b><br>'
   +'Transactions on hold: <b>'+d.held+'</b> · Incidents open: <b>'+d.open+'</b> · Resolved: <b>'+d.resolved+'</b><br>'
@@ -978,7 +1062,7 @@ function pageReports(){
  +'<div class="factor"><span>Resolved</span><b class="mono" style="color:var(--green)">'+d.resolved+'</b></div>'
  +'<div class="factor"><span>Transactions on hold</span><b class="mono">'+d.held+'</b></div>'
  +'<div class="factor"><span>Blocked logins</span><b class="mono">'+num(S.stats.blockedLogins)+'</b></div>'
- +'<p class="muted small">Exports include the full simulated dataset for this session so trainers can inspect every record.</p></section>'
+ +'<p class="muted small">Exports reflect the current workspace (seed + your local data). Use Settings for a full workspace backup.</p></section>'
  +'</div>';
 }
 
@@ -1026,7 +1110,7 @@ function pageAcademy(){
 /* ---------- 16. Page: Settings & Roles ---------- */
 function pageSettings(){
  const s=S.settings;
- return head("SETTINGS & ROLES","Demo roles change what you are allowed to do — try Viewer to see actions get denied. Thresholds re-score new transactions immediately.")
+ return head("SETTINGS & ROLES","Demo roles change what you are allowed to do — try Viewer to see actions get denied. Thresholds change engine behaviour immediately (scoring, brute-force, stuffing, locks).")
  +'<div class="grid g2" style="align-items:start">'
  +'<section class="panel"><h2>'+icon("users")+' Demo role</h2><div class="row">'
  +["Admin","Analyst","Viewer"].map(r=>'<button class="btn '+(S.role===r?"primary":"ghost")+'" data-act="role-set" data-id="'+r+'">'+r+'</button>').join("")+'</div>'
@@ -1042,11 +1126,19 @@ function pageSettings(){
  +'<label>OTP check from score <b class="mono" id="otpVal">'+s.otpAt+'</b><input type="range" id="otpRange" min="10" max="60" value="'+s.otpAt+'" style="width:100%;accent-color:var(--amber)"></label>'
  +'<label style="margin-top:10px">Hold from score <b class="mono" id="holdVal">'+s.holdAt+'</b><input type="range" id="holdRange" min="50" max="95" value="'+s.holdAt+'" style="width:100%;accent-color:var(--red)"></label>'
  +'<label style="margin-top:10px">Account lock duration (minutes)<input type="number" id="lockMin" value="'+s.lockMinutes+'" min="1" max="120" style="width:100%"></label>'
+ +'<div class="grid g3" style="gap:10px;margin-top:10px">'
+ +'<div><label>Brute-force failures<input type="number" id="bruteN" value="'+s.bruteThreshold+'" min="2" max="50" style="width:100%"></label></div>'
+ +'<div><label>…within minutes<input type="number" id="bruteWin" value="'+(s.bruteWindowMin||1)+'" min="1" max="60" style="width:100%"></label></div>'
+ +'<div><label>Stuffing: accounts<input type="number" id="stuffN" value="'+(s.stuffingThreshold||4)+'" min="2" max="50" style="width:100%"></label></div></div>'
  +'<button class="btn primary" data-act="thresholds-save" style="width:100%;margin-top:14px">Apply thresholds</button>'
- +'<h2 style="margin-top:22px">'+icon("alert")+' Demo data</h2>'
- +'<p class="muted small">State lives in memory for this session only and resets on reload — no real data is stored. Reset restores the original simulated dataset.</p>'
- +'<div class="row"><button class="btn danger" data-act="reset-data">Reset all demo data</button>'
- +'<a class="btn ghost" href="data:text/plain;base64,QUVHSVMg4oCTIEJhbmsgQ3liZXIgRGVmZW5zZSBDb21tYW5kIENlbnRlcgo9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KCkEgZGVmZW5zaXZlIHNlY3VyaXR5IHByb3RvdHlwZSBmb3IgYSBGSUNUSU9OQUwgYmFuayAoQUVHSVMgQmFuaykuCkFsbCBwZW9wbGUsIGFjY291bnRzLCB0cmFuc2FjdGlvbnMsIElQcyBhbmQgZXZlbnRzIGFyZSBzaW11bGF0ZWQuCkEgIkRFTU8g4oCTIFNJTVVMQVRFRCBEQVRBIiBiYWRnZSBpcyBzaG93biBvbiBldmVyeSBwYWdlLgoKV0hBVCBJVCBJTkNMVURFUwotIENvbW1hbmQgQ2VudGVyOiBLUEkgc3BhcmtsaW5lcywgZXhwbGFpbmVkIHNlY3VyaXR5IHNjb3JlLCByb3RhdGluZwogIGdsb2JlIHdpdGggc2ltdWxhdGVkIGF0dGFjayBhcmNzLCBsaXZlIGV2ZW50IGZlZWQsIGNoYXJ0cywgdG9wIHJpc2t5IGFjY291bnRzCi0gRnJhdWQgRGV0ZWN0b3I6IGxpdmUgc2ltdWxhdGVkIFVQSS9jYXJkL25ldC1iYW5raW5nL0FUTSBzdHJlYW0gd2l0aAogIHBhdXNlL3Jlc3VtZS9zcGVlZCwgdHJhbnNwYXJlbnQgZmFjdG9yLWJ5LWZhY3RvciByaXNrIHNjb3JpbmcKICAoYW1vdW50IHZzIGF2ZXJhZ2UsIG5ldyBkZXZpY2UsIG5ldyBsb2NhdGlvbiwgb2RkIGhvdXIsIHJhcGlkIHJlcGVhdHMsCiAgbmV3IGJlbmVmaWNpYXJ5KSwgQWxsb3cgLyBPVFAgY2hlY2sgLyBIb2xkLCBhcHByb3ZlL2Jsb2NrL2ZyZWV6ZSwKICBtYW51YWwgdGVzdCBmb3JtLCBzZWFyY2gsIGZpbHRlcnMsIENTViBleHBvcnQKLSBMb2dpbiBHdWFyZDogYnJ1dGUgZm9yY2UgKDUgZmFpbHVyZXMgaW4gMSBtaW51dGUpLCBjcmVkZW50aWFsIHN0dWZmaW5nLAogIGltcG9zc2libGUgdHJhdmVsLCBuZXctZGV2aWNlIGRldGVjdGlvbiwgdGVtcG9yYXJ5IGxvY2tzIHdpdGggY291bnRkb3duLAogIGFsbG93L2Jsb2NrIGxpc3RzLCBzZXNzaW9uIHZpZXdlciB3aXRoIGVuZC1zZXNzaW9uCi0gUGhpc2hpbmcgJiBTY2FtIENoZWNrZXI6IFVSTC9TTVMvZW1haWwvVVBJIHRleHQgYW5hbHlzaXMgKGxvb2stYWxpa2UKICBkb21haW5zLCBJUCBsaW5rcywgc2hvcnQgbGlua3MsIHVyZ2VuY3ksIE9UUC9QSU4gcmVxdWVzdHMsIGZha2UgS1lDLAogIGxvdHRlcnkgYmFpdCkgd2l0aCBoaWdobGlnaHRlZCB3YXJuaW5nIHNpZ25zLCB2ZXJkaWN0LCBhZHZpY2UsIGhpc3RvcnkuCiAgUGFzdGVkIGxpbmtzIGFyZSBORVZFUiBvcGVuZWQsIGZldGNoZWQgb3IgcmVzb2x2ZWQuCi0gTG9nIEFuYWx5emVyOiB1cGxvYWQgLmxvZy8udHh0Ly5jc3Ygb3IgdXNlIHNhbXBsZXM7IGRldGVjdHMgU1FMCiAgaW5qZWN0aW9uLCBYU1MsIHBhdGggdHJhdmVyc2FsLCBhZG1pbiBwcm9iaW5nLCBjb21tYW5kIGluamVjdGlvbiwKICByZXF1ZXN0IGZsb29kcyBhbmQgcmVwZWF0ZWQgYXV0aCBmYWlsdXJlcywgZWFjaCB3aXRoIGEgc3VnZ2VzdGVkIGRlZmVuY2UuCiAgRmlsZXMgYXJlIHBhcnNlZCBsb2NhbGx5IGluIHRoZSBicm93c2VyIGFuZCBuZXZlciB1cGxvYWRlZC4KLSBBdHRhY2sgU2ltdWxhdG9yICh0cmFpbmluZyBvbmx5KTogZnJhdWQgd2F2ZSwgbG9naW4gYXR0YWNrLCBwaGlzaGluZwogIGNhbXBhaWduLCB0cmFmZmljIGZsb29kLiBDcmVhdGVzIGZha2UgaW4tYXBwIGV2ZW50cyBvbmx5IGFuZCBzaG93cyBob3cKICBlYWNoIGRlZmVuY2UgcmVhY3RlZCBhbmQgaG93IGZhc3QuIFNlbmRzIE5PIG5ldHdvcmsgdHJhZmZpYy4KLSBJbmNpZGVudCBDZW50ZXIsIEN1c3RvbWVyIFByb2ZpbGVzIChtYXNrZWQgYWNjb3VudHMsIGZyZWV6ZS91bmZyZWV6ZSksCiAgUnVsZSBCdWlsZGVyIHdpdGggYmFjay10ZXN0aW5nLCBSZXBvcnRzIChkYWlseS93ZWVrbHksIENTVi9KU09OIGV4cG9ydCwKICBwcmludGFibGUgdmlldyksIEFjYWRlbXkgKGxlc3NvbnMgKyBzY29yZWQgcXVpeiksIFNldHRpbmdzICYgUm9sZXMKICAoQWRtaW4vQW5hbHlzdC9WaWV3ZXIgcGVybWlzc2lvbnMsIGF1ZGl0IGxvZywgdGhyZXNob2xkcywgdGhlbWVzLAogIG9wdGlvbmFsIHNvdW5kIG9mZiBieSBkZWZhdWx0LCByZXNldCBkZW1vIGRhdGEpLgotIENvbGxhcHNpYmxlIHNpZGViYXIsIEN0cmwrSyBjb21tYW5kIHBhbGV0dGUsIHRvYXN0IGFsZXJ0cywgYm9vdCBzY3JlZW4KICAoc2tpcHBhYmxlKSwgdGhyZWUgdGhlbWVzLCByZXNwb25zaXZlIGxheW91dCwga2V5Ym9hcmQgYWNjZXNzaWJsZSwKICByZXNwZWN0cyByZWR1Y2VkLW1vdGlvbi4KCkFSQ0hJVEVDVFVSRSBOT1RFClRoaXMgYnVpbGQgc2hpcHMgYXMgb25lIHNlbGYtY29udGFpbmVkIEhUTUwgZmlsZS4gRGV0ZWN0aW9uIGVuZ2luZXMKKEZyYXVkIC8gTG9naW4gLyBQaGlzaGluZyAvIExvZyAvIFJ1bGVzKSBhcmUgc2VwYXJhdGUsIGNvbW1lbnRlZCwKVUktZnJlZSBtb2R1bGVzIGluc2lkZSBpdDsgYWxsIHBhZ2VzIHNoYXJlIG9uZSBpbi1tZW1vcnkgc3RhdGUgc3RvcmUuClN0YXRlIHJlc2V0cyBvbiByZWxvYWQg4oCUIG5vIHJlYWwgZGF0YSBpcyBzdG9yZWQgb3IgdHJhbnNtaXR0ZWQuCgpMSU1JVFMg4oCUIFJFQUQgQkVGT1JFIFVTRQotIERlZmVuc2l2ZSB0cmFpbmluZyBwcm90b3R5cGUgb25seS4gSXQgbXVzdCBuZXZlciBiZSB1c2VkIHRvIHNjYW4sCiAgY29udGFjdCBvciBhdHRhY2sgcmVhbCBzeXN0ZW1zLCBhbmQgaXQgY2Fubm90IHByb3RlY3QgYSByZWFsIGJhbmsuCi0gUmlzayBzY29yZXMgYXJlIHRyYW5zcGFyZW50IHJ1bGUtYmFzZWQgZGVtb25zdHJhdGlvbnMsIG5vdCBhCiAgcHJvZHVjdGlvbiBmcmF1ZC9NTCBtb2RlbC4gQSAibG93IHJpc2siIHBoaXNoaW5nIHZlcmRpY3QgaXMgbm90IGEKICBndWFyYW50ZWUgb2Ygc2FmZXR5LgotIE5ldmVyIGVudGVyIHJlYWwgYmFua2luZyBkZXRhaWxzLCBPVFBzLCBQSU5zIG9yIHBhc3N3b3JkcyBpbnRvIHRoaXMgZGVtby4KLSBJbiBhIHJlYWwgZnJhdWQgZW1lcmdlbmN5IGluIEluZGlhOiBjYWxsIHlvdXIgYmFuaywgZGlhbCAxOTMwLCBhbmQKICByZXBvcnQgYXQgY3liZXJjcmltZS5nb3YuaW4uCg==" download style="text-decoration:none;display:inline-flex;align-items:center">Download README (limits)</a></div>'
+ +'<h2 style="margin-top:22px">'+icon("download")+' Workspace backup & data</h2>'
+ +'<p class="muted small">Data mode: <b style="color:var(--cyan)">'+badgeText()+'</b>. Everything (customers, transactions, logins, incidents, rules, lists, histories, settings, audit) is saved in localStorage in this browser and survives reloads. Nothing is uploaded anywhere.</p>'
+ +'<div class="row"><button class="btn primary sm" data-act="backup-export">'+icon("download",15)+' Export backup JSON</button>'
+ +'<label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">Import backup JSON<input type="file" id="backupFile" accept=".json" aria-label="Import workspace backup JSON" style="display:none"></label></div>'
+ +'<p class="muted small" style="margin-top:12px">Reset restores the original simulated dataset. Clear removes your imported/added data from this browser and restores the demo seed.</p>'
+ +'<div class="row"><button class="btn danger" data-act="reset-data">Reset to demo data</button>'
+ +'<button class="btn danger" data-act="clear-data">Clear all my data</button>'
+ +'<button class="btn ghost" data-act="readme-download">Download README (limits)</button></div>'
  +'</section>'
  +'<section class="panel"><h2>'+icon("file")+' Audit log <span class="pill c">'+S.audit.length+' entries</span></h2>'
  +'<p class="muted small">Every action in the console — including denied attempts — is recorded here with the active role.</p>'
@@ -1055,12 +1147,12 @@ function pageSettings(){
  +'</div>'
  +'<h2 style="margin-top:20px">'+icon("shield")+' Prototype limits (README)</h2>'
  +'<ul style="color:var(--muted);line-height:1.65;margin:0;padding-left:20px">'
- +'<li>Defensive training prototype for a <b>fictional</b> bank. All data is simulated.</li>'
+ +'<li>Defensive local tool. Seed data is simulated; imported/added data is yours and stays in this browser (localStorage).</li>'
  +'<li>Never scans, contacts or attacks real systems; the simulator only creates in-app events.</li>'
  +'<li>Pasted links are analysed as text — never opened or fetched.</li>'
  +'<li>Uploaded logs are parsed locally in the browser, never uploaded.</li>'
  +'<li>Risk scores are transparent rule-based demos, not a production fraud model.</li>'
- +'<li>Never enter real banking details, OTPs or passwords into this demo.</li></ul>'
+ +'<li>Never enter real banking credentials/OTP/PIN, and do not import real customer PII.</li></ul>'
  +'</section></div>';
 }
 const PAGE_FN={command:pageCommand,fraud:pageFraud,login:pageLogin,phishing:pagePhishing,logs:pageLogs,
@@ -1082,7 +1174,7 @@ function renderSide(){
 function renderTop(){
  const ticker=S.events.slice(0,8).map(e=>"◆ "+e.msg).join("&nbsp;&nbsp;&nbsp;");
  $("#topbar").innerHTML='<button class="btn sm ghost" id="menuBtn" data-act="menu" aria-label="Open menu">☰</button>'
- +'<span class="badge">DEMO – SIMULATED DATA</span>'
+ +'<span class="badge">'+badgeText()+'</span>'
  +'<div id="ticker" aria-hidden="true"><span>'+ticker+'</span></div>'
  +'<div class="top-ctl"><span class="mono small muted" id="clock">'+timeFmt(Date.now())+' IST</span>'
  +'<button class="btn sm ghost" data-act="palette" aria-label="Open command palette">⌘K Search</button>'
@@ -1103,10 +1195,12 @@ function animateCounts(){
 }
 function render(keepScroll){
  const y=window.scrollY;
+ saveState();
  document.body.dataset.theme=S.theme;
  $("#app").classList.toggle("collapsed",S.collapsed);
  renderSide();renderTop();
  $("#main").innerHTML=PAGE_FN[S.page]();
+ $$(".badge").forEach(b=>{b.textContent=badgeText();});
  if(S.page==="command"){drawGlobe();animateCounts();}
  if(S.page==="reports"&&!S.ui.printView)animateCounts();
  if(keepScroll)window.scrollTo(0,y);
@@ -1137,16 +1231,203 @@ function openPalette(){
  $("#palInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&current[0]){closeModal();current[0].run();}});
 }
 
+
+/* ---------- 18b. Real local data import (parsed in-browser only) ----------
+   Files are read as text and parsed locally. Content is never executed
+   and every imported string is escaped before rendering (XSS-safe).
+   Do not import real customer PII — data stays in localStorage only. */
+const MAX_IMPORT_BYTES=5*1024*1024;
+function parseCSV(text){
+ const rows=[];let row=[],cell="",quoted=false;
+ const src=String(text||"").replace(/^\uFEFF/,"");
+ for(let i=0;i<src.length;i++){const ch=src[i],next=src[i+1];
+  if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}
+  else if(ch==='"')quoted=true;
+  else if(ch===","){row.push(cell);cell="";}
+  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&next==="\n")i++;row.push(cell);cell="";
+   if(row.some(c=>String(c).trim()!==""))rows.push(row);row=[];}
+  else cell+=ch;}
+ row.push(cell);if(row.some(c=>String(c).trim()!==""))rows.push(row);
+ return rows;
+}
+const HEADER_ALIASES={timestamp:["timestamp","time","date","datetime","txn_time","transaction_time"],
+ customer:["customer","customer_name","name","account_name","cust","customer_id","cust_id"],
+ amount:["amount","amount_inr","value","txn_amount","transaction_amount"],
+ channel:["channel","mode","type","txn_type","method"],
+ device:["device","device_name","device_id"],
+ location:["location","city","place","geo"],
+ beneficiary:["beneficiary","payee","merchant","to","receiver","beneficiary_name"],
+ account:["account","username","user","login","account_id","customer","customer_name"],
+ ip:["ip","ip_address","source_ip","remote_ip"],
+ result:["result","status","outcome","success"],
+ pwdHash:["pwdhash","pwd_hash","password_hash","passwordhash"]};
+function normaliseRows(rawRows){
+ if(!rawRows.length)return[];
+ const aliasOf={};Object.entries(HEADER_ALIASES).forEach(([k,list])=>list.forEach(a=>{if(!aliasOf[a])aliasOf[a]=k;}));
+ return rawRows.map(r=>{const o={};Object.entries(r).forEach(([k,v])=>{
+  const key=aliasOf[String(k).trim().toLowerCase().replace(/[\s-]+/g,"_")]||String(k).trim().toLowerCase();
+  if(o[key]===undefined)o[key]=typeof v==="string"?v.trim():v;});return o;});
+}
+function parseImportText(text,filename){
+ const name=String(filename||"").toLowerCase();
+ if(name.endsWith(".json")||/^\s*[[{]/.test(text)){
+  const data=JSON.parse(text);
+  const arr=Array.isArray(data)?data:(data.transactions||data.logins||data.events||data.rows||data.data);
+  if(!Array.isArray(arr))throw new Error("JSON must be an array of rows (or {transactions:[…]} / {logins:[…]})");
+  return normaliseRows(arr);
+ }
+ const rows=parseCSV(text);
+ if(rows.length<2)throw new Error("CSV needs a header row plus at least one data row");
+ const headers=rows[0].map(h=>String(h).trim());
+ return normaliseRows(rows.slice(1).map(r=>{const o={};headers.forEach((h,i)=>o[h]=r[i]??"");return o;}));
+}
+function parseTime(v){if(v===undefined||v===null||v==="")return Date.now();
+ const n=Number(v);if(!isNaN(n)&&n>1e11)return n;if(!isNaN(n)&&n>1e9)return n*1000;
+ const t=Date.parse(String(v).replace(" ","T"));return isNaN(t)?NaN:t;}
+function findOrCreateCustomer(name,city,device,amount){
+ let c=S.customers.find(x=>x.name.toLowerCase()===String(name).toLowerCase()||x.id.toLowerCase()===String(name).toLowerCase());
+ if(c)return c;
+ const maxId=S.customers.reduce((a,x)=>Math.max(a,parseInt(String(x.id).replace(/\D/g,""))||1000),1000);
+ c={id:"CUST-"+(maxId+1),name:String(name).slice(0,80),acct:"XXXX XXXX "+(1000+Math.floor(Math.random()*9000)),
+  city:city||"Unknown",avg:Math.max(500,Math.round(amount||5000)),device:device||"Imported device",
+  segment:"Imported",since:new Date().getFullYear(),frozen:false,balance:0,
+  devices:device?[device]:[],behaviour:"Imported customer — profile built from your imported data.",
+  riskHistory:[0,0,0,0,0,0,0]};
+ S.customers.push(c);return c;
+}
+function importTransactions(rows){
+ let added=0,errors=0,flagged=0;
+ const parsed=[];
+ rows.forEach(r=>{
+  const amount=Number(String(r.amount??"").replace(/[₹,\s]/g,""));
+  const time=parseTime(r.timestamp);
+  if(!r.customer||!(amount>0)||isNaN(time)){errors++;return;}
+  parsed.push({r,amount,time});});
+ parsed.sort((a,b)=>a.time-b.time); // oldest first so rapid-repeat is honest
+ const made=[];
+ parsed.forEach(({r,amount,time})=>{
+  const cust=findOrCreateCustomer(r.customer,r.location,r.device,amount);
+  const device=r.device||cust.device,city=r.location||cust.city;
+  const beneficiary=r.beneficiary||"Imported beneficiary";
+  const knownBen=S.transactions.some(t=>t.custId===cust.id&&t.beneficiary.toLowerCase()===String(beneficiary).toLowerCase())
+    ||MERCHANTS.some(m=>m.toLowerCase()===String(beneficiary).toLowerCase());
+  const rapid=S.transactions.concat(made).filter(t=>t.custId===cust.id&&time-t.time>=0&&time-t.time<=600000).length;
+  const tx=makeTx(cust,{time,amount,channel:r.channel||"UPI",beneficiary,city,device,source:"imported",
+   newDevice:!!r.device&&r.device!==cust.device&&!cust.devices.includes(r.device),
+   newLocation:!!r.location&&r.location.toLowerCase()!==cust.city.toLowerCase(),
+   newBeneficiary:!knownBen,rapid,hour:new Date(time).getHours()});
+  made.push(tx);added++;if(tx.verdict!=="allow")flagged++;
+  cust.riskHistory.push(tx.score);cust.riskHistory=cust.riskHistory.slice(-7);});
+ S.transactions=made.reverse().concat(S.transactions).slice(0,300);
+ if(added)markUserData();
+ return {added,errors,flagged};
+}
+function isListed(list,values){const vals=values.map(v=>String(v||"").toLowerCase());
+ return (list||[]).some(x=>vals.includes(String(x.value||"").toLowerCase()));}
+function importLogins(rows){
+ let added=0,errors=0;const made=[];
+ rows.forEach(r=>{
+  const user=r.account||r.customer;const time=parseTime(r.timestamp);
+  const res=String(r.result??"").toLowerCase();
+  const success=["success","successful","ok","true","1","pass","passed"].includes(res);
+  const failure=["failure","failed","fail","false","0","denied","blocked"].includes(res);
+  if(!user||isNaN(time)||(!success&&!failure)){errors++;return;}
+  const entry={time,user:String(user).slice(0,80),ip:String(r.ip||"unknown").slice(0,60),
+   city:String(r.location||"Unknown").slice(0,60),device:String(r.device||"Unknown device").slice(0,80),
+   success,newDevice:false,pwdHash:r.pwdHash?String(r.pwdHash).slice(0,40):"—",source:"imported"};
+  // Block list actually blocks: a block-listed IP/account can never succeed.
+  if(isListed(S.blockList,[entry.ip,entry.user])){entry.success=false;entry.blocked=true;}
+  const cust=S.customers.find(c=>entry.user.toLowerCase().includes(c.name.split(" ")[0].toLowerCase()));
+  entry.newDevice=!!(cust&&entry.device!==cust.device&&!cust.devices.includes(entry.device));
+  made.push(entry);added++;});
+ S.logins=made.concat(S.logins).sort((a,b)=>b.time-a.time).slice(0,300);
+ if(added)markUserData();
+ const locked=applyLoginLocks();
+ return {added,errors,locked,findings:LoginEngine.analyse(S.logins,S.settings)};
+}
+/* Auto-lock accounts that cross the brute-force threshold (unless the
+   account/IP is allow-listed). Lock runs from the last failure. */
+function applyLoginLocks(){
+ const locked=[];const byUser={};
+ S.logins.filter(a=>!a.success).forEach(a=>{(byUser[a.user]=byUser[a.user]||[]).push(a)});
+ Object.entries(byUser).forEach(([u,list])=>{
+  const sorted=[...list].sort((a,b)=>a.time-b.time);
+  for(let i=0;i<sorted.length;i++){
+   const win=sorted.filter(a=>a.time-sorted[i].time>=0&&a.time-sorted[i].time<=(S.settings.bruteWindowMin||1)*60000);
+   if(win.length>=S.settings.bruteThreshold){
+    if(isListed(S.allowList,[u,win[0].ip]))break;
+    const until=win[win.length-1].time+S.settings.lockMinutes*60000;
+    if(until>Date.now()&&(!S.locks[u]||S.locks[u]<until)){S.locks[u]=until;locked.push(u);}
+    break;}}});
+ return locked;
+}
+function readImportFile(file,exts,onOk){
+ if(!file)return;
+ if(file.size>MAX_IMPORT_BYTES){toast("⛔ File too large — imports are capped at 5 MB","crit");return;}
+ if(!exts.some(x=>file.name.toLowerCase().endsWith(x))){
+  toast("⛔ Please choose a "+exts.join(" / ")+" file","crit");return;}
+ file.text().then(onOk).catch(()=>toast("⛔ Could not read that file","crit"));
+}
+const TX_TEMPLATE="timestamp,customer,amount,channel,device,location,beneficiary\n"
+ +"2026-12-26T10:15:00,Priya Nair,1250,UPI,Pixel 8 · Android,Mumbai,FreshMart Kirana\n"
+ +"2026-12-26T02:40:00,Priya Nair,86000,UPI,Unknown Android,Delhi,Unknown Payee 777\n";
+const LOGIN_TEMPLATE="timestamp,account,ip,device,location,result\n"
+ +"2026-12-26T10:15:00,priya.nair,203.0.113.21,Pixel 8 · Android,Mumbai,success\n"
+ +"2026-12-26T10:16:00,priya.nair,198.51.100.77,Unknown Linux,Unknown,failure\n";
+
+/* ---------- Backup / restore + confirm + CRUD modals ---------- */
+let pendingBackup=null;
+function exportBackup(){
+ download("aegis-workspace-backup-v2.json",JSON.stringify(serializeState(),null,2),"application/json");
+ audit("Exported workspace backup JSON");toast("⬇ Workspace backup downloaded — keep it private","ok");}
+function openConfirm(action,id,message){
+ S.ui.confirm={action,id};
+ openModal('<h2 class="orb" style="color:var(--amber);margin-bottom:10px">ARE YOU SURE?</h2><p class="muted">'+esc(message)+'</p>'
+ +'<div class="row" style="margin-top:16px"><button class="btn danger" data-act="confirm-yes" style="flex:1">Yes, do it</button>'
+ +'<button class="btn ghost" data-act="modal-close">Cancel</button></div>');}
+function customerForm(c){
+ const e=c||{};
+ openModal('<div class="row spread"><h2 class="orb" style="color:var(--cyan)">'+(c?"EDIT CUSTOMER":"ADD CUSTOMER")+'</h2>'
+ +'<button class="btn sm ghost" data-act="modal-close" aria-label="Close">✕</button></div>'
+ +'<p class="dim small">Use fictional/test details only — never real customer PII. Saved only in this browser.</p>'
+ +'<label>Full name<input type="text" id="cfName" value="'+esc(e.name||"")+'" style="width:100%"></label>'
+ +'<div class="grid g2" style="gap:10px;margin-top:10px">'
+ +'<div><label>Home city<input type="text" id="cfCity" value="'+esc(e.city||"Mumbai")+'" style="width:100%"></label></div>'
+ +'<div><label>Usual transaction (₹)<input type="number" id="cfAvg" value="'+(e.avg||3000)+'" min="1" style="width:100%"></label></div>'
+ +'<div><label>Known device<input type="text" id="cfDevice" value="'+esc(e.device||"Pixel 8 · Android")+'" style="width:100%"></label></div>'
+ +'<div><label>Segment<select id="cfSegment" style="width:100%">'+["Regular","Salary","Premium","Imported"].map(x=>'<option'+(e.segment===x?" selected":"")+'>'+x+'</option>').join("")+'</select></label></div>'
+ +'<div><label>Balance (₹, demo)<input type="number" id="cfBalance" value="'+(e.balance||50000)+'" min="0" style="width:100%"></label></div></div>'
+ +'<div class="row" style="margin-top:16px"><button class="btn primary" data-act="cust-save" data-id="'+(c?c.id:"")+'" style="flex:1">'+(c?"Save changes":"Add customer")+'</button>'
+ +'<button class="btn ghost" data-act="modal-close">Cancel</button></div>');}
+function incidentForm(){
+ openModal('<div class="row spread"><h2 class="orb" style="color:var(--cyan)">NEW INCIDENT</h2>'
+ +'<button class="btn sm ghost" data-act="modal-close" aria-label="Close">✕</button></div>'
+ +'<label>Title<input type="text" id="ifTitle" placeholder="e.g. Suspicious UPI holds from one device" style="width:100%"></label>'
+ +'<div class="grid g2" style="gap:10px;margin-top:10px">'
+ +'<div><label>Type<select id="ifType" style="width:100%">'+["UPI fraud","Card fraud","Login attack","Phishing","Traffic flood","Log findings","Other"].map(x=>'<option>'+x+'</option>').join("")+'</select></label></div>'
+ +'<div><label>Priority<select id="ifPriority" style="width:100%">'+["Critical","High","Medium","Low"].map(x=>'<option'+(x==="High"?" selected":"")+'>'+x+'</option>').join("")+'</select></label></div>'
+ +'<div><label>Assignee<select id="ifAssignee" style="width:100%">'+["Unassigned","Analyst — R. Kapoor","Analyst — S. Menon","Admin — You"].map(x=>'<option>'+x+'</option>').join("")+'</select></label></div></div>'
+ +'<label style="margin-top:10px">Detail<textarea id="ifDetail" placeholder="What happened, evidence, impact…" style="min-height:80px"></textarea></label>'
+ +'<div class="row" style="margin-top:14px"><button class="btn primary" data-act="inc-create" style="flex:1">Create incident</button>'
+ +'<button class="btn ghost" data-act="modal-close">Cancel</button></div>');}
+
+function recordLog(name,userData){
+ S.logName=name;S.ui.logFilter="All";
+ S.logHistory=S.logHistory||[];
+ S.logHistory.unshift({time:Date.now(),name,result:S.logResult});
+ S.logHistory=S.logHistory.slice(0,20);
+ if(userData)markUserData();
+}
 /* ---------- 19. Exports ---------- */
 function exportFraudCSV(){
  const rows=[["id","time","customer","channel","amount_inr","beneficiary","city","device","score","verdict","status"]];
  S.transactions.forEach(t=>rows.push([t.id,new Date(t.time).toISOString(),t.customer,t.channel,t.amount,t.beneficiary,t.city,t.device,t.score,t.verdict,t.status]));
- download("aegis-transactions-demo.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
- audit("Exported transactions CSV");toast("⬇ Transactions CSV downloaded (simulated data)","ok");
+ download("aegis-transactions.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
+ audit("Exported transactions CSV");toast("⬇ Transactions CSV downloaded","ok");
 }
 function exportReportJSON(){
  const d=reportData();
- download("aegis-report-demo.json",JSON.stringify({demo:true,generated:new Date().toISOString(),mode:S.ui.reportMode,
+ download("aegis-report.json",JSON.stringify({demo:true,generated:new Date().toISOString(),mode:S.ui.reportMode,
   securityScore:d.score,threatLevel:threatLevel()[0],totalTransactions:d.totalTx,totalThreats:d.totalThreats,
   moneyProtectedINR:d.protectedAmt,attackTypes:S.attackTypes,
   incidents:S.incidents.map(i=>({id:i.id,title:i.title,type:i.type,priority:i.priority,status:i.status,assignee:i.assignee})),
@@ -1156,8 +1437,15 @@ function exportReportJSON(){
 function resetData(){
  if(!guard("Admin","reset demo data"))return;
  const keep={role:S.role,theme:S.theme,sound:S.sound};
- initState(keep);S.page="command";audit("Reset all demo data");render();
- toast("♻️ Demo data reset to the original simulated dataset","ok");
+ initState(keep);S.page="command";audit("Reset to demo data");saveState();render();
+ toast("♻️ Back to the original simulated demo dataset","ok");
+}
+function clearMyData(){
+ if(!guard("Admin","clear local data"))return;
+ try{localStorage.removeItem(STORE_KEY);}catch(e){}
+ const keep={role:S.role,theme:S.theme,sound:S.sound};
+ initState(keep);S.page="settings";audit("Cleared all local data from this browser");saveState();render();
+ toast("🧹 Your local data was cleared — demo seed restored","ok");
 }
 
 /* ---------- 20. Actions (event delegation) ---------- */
@@ -1189,10 +1477,10 @@ document.addEventListener("click",e=>{
     const t=makeTx(c,{amount:Math.max(1,+$("#mAmt").value||0),channel:$("#mChan").value,
      hour:clamp(+$("#mHour").value||0,0,23),rapid:clamp(+$("#mRapid").value||0,0,20),
      newDevice:$("#mDev").checked,newLocation:$("#mLoc").checked,newBeneficiary:$("#mBen").checked,
-     beneficiary:$("#mBen").checked?"Unknown Payee (manual test)":pick(MERCHANTS),
+     source:"manual",beneficiary:$("#mBen").checked?"Unknown Payee (manual test)":pick(MERCHANTS),
      city:$("#mLoc").checked?pick(CITIES.filter(x=>x!==c.city)):c.city,
      device:$("#mDev").checked?"Unknown device (manual test)":c.device});
-    S.transactions.unshift(t);S.ui.selectedTx=t.id;S.ui.manualResult=t;
+    S.transactions.unshift(t);S.ui.selectedTx=t.id;S.ui.manualResult=t;markUserData();
     audit("Manual test transaction scored "+t.score+"/100 → "+t.verdict);
     toast("🧪 Manual test: score <b>"+t.score+"/100</b> → "+FraudEngine.verdictLabel(t.verdict),t.verdict==="hold"?"crit":"ok");
     render(true);break;}
@@ -1202,7 +1490,7 @@ document.addEventListener("click",e=>{
     const input=$(el.dataset.list==="allow"?"#allowInput":"#blockInput");const v=input.value.trim();
     if(!v){toast("Type an IP or username first","crit");break;}
     (el.dataset.list==="allow"?S.allowList:S.blockList).push({value:v,note:"Added by "+S.role+" (demo)"});
-    audit("Added "+v+" to "+el.dataset.list+" list");toast("✅ "+esc(v)+" added to "+el.dataset.list+" list","ok");render(true);break;}
+    markUserData();audit("Added "+v+" to "+el.dataset.list+" list");toast("✅ "+esc(v)+" added to "+el.dataset.list+" list","ok");render(true);break;}
   case "list-remove":if(guard("Admin","edit allow/block lists")){
     const list=el.dataset.list==="allow"?S.allowList:S.blockList;const removed=list.splice(+id,1)[0];
     audit("Removed "+(removed?removed.value:"")+" from "+el.dataset.list+" list");render(true);}break;
@@ -1215,7 +1503,7 @@ document.addEventListener("click",e=>{
   case "phish-check":{const input=$("#phishInput").value.trim();
     if(!input){toast("Paste a message or URL first — or tap an example","crit");break;}
     S.ui.phishInput=input;const r=PhishingEngine.analyse(input);S.ui.phishResult=r;
-    S.phishHistory.unshift({time:Date.now(),input,...r});
+    S.phishHistory.unshift({time:Date.now(),input,...r});S.phishHistory=S.phishHistory.slice(0,50);markUserData();
     audit("Phishing check scored "+r.score+"/100 ("+r.verdict+")");
     if(r.level==="r")addEvent("threat","Phishing checker flagged a likely scam ("+r.score+"/100)","r");
     toast(r.level==="r"?"🚨 Likely scam — do not click or pay":r.level==="a"?"⚠️ Suspicious — verify via official app":"✅ Low risk signals found",r.level==="r"?"crit":"ok");
@@ -1225,11 +1513,11 @@ document.addEventListener("click",e=>{
     addIncident("Customer-reported phishing message","Phishing","High","Raised from Phishing Checker (score "+(S.ui.phishResult?S.ui.phishResult.score:"?")+"/100). Link was not opened.");
     audit("Raised phishing incident from checker");toast("🚨 Incident raised — see Incident Center","crit");render(true);}break;
   /* logs */
-  case "log-sample":S.logResult=LogEngine.analyse(LOG_SAMPLES[id]);S.logName="Sample: "+id;S.ui.logFilter="All";
+  case "log-sample":S.logResult=LogEngine.analyse(LOG_SAMPLES[id]);recordLog("Sample: "+id,false);
     audit("Analysed log sample: "+id);toast("🔍 "+S.logResult.findings.length+" finding(s) in sample","ok");render(true);break;
   case "log-analyse":{const text=$("#logText").value.trim();
     if(!text){toast("Paste log lines first — or load a sample","crit");break;}
-    S.logResult=LogEngine.analyse(text);S.logName="Pasted logs";S.ui.logFilter="All";
+    S.logResult=LogEngine.analyse(text);recordLog("Pasted logs",true);
     audit("Analysed pasted logs ("+S.logResult.totalLines+" lines)");render(true);break;}
   case "log-filter":S.ui.logFilter=id;render(true);break;
   case "log-incident":if(guard("Analyst","raise incidents")){
@@ -1267,7 +1555,7 @@ document.addEventListener("click",e=>{
   case "rule-save":{if(!guard("Admin","save rules"))break;
     if(S.ui.ruleEdit){const r=readRuleForm(S.ui.ruleEdit.id);const old=S.rules.find(x=>x.id===r.id);
       Object.assign(old,r,{hits:old.hits});audit("Edited rule: "+r.name);S.ui.ruleEdit=null;toast("✅ Rule updated: "+esc(RuleEngine.describe(r)),"ok");}
-    else{const r=readRuleForm();S.rules.push(r);audit("Created rule: "+r.name);
+    else{const r=readRuleForm();S.rules.push(r);markUserData();audit("Created rule: "+r.name);
       toast("✅ Rule created: "+esc(RuleEngine.describe(r)),"ok");}
     render(true);break;}
   /* reports */
@@ -1278,7 +1566,7 @@ document.addEventListener("click",e=>{
      ["transactions",d.totalTx],["threats",d.totalThreats],["money_protected_inr",d.protectedAmt],
      ["incidents_open",d.open],["incidents_resolved",d.resolved],
      ...Object.entries(S.attackTypes).map(([k,v])=>["attack_"+k+"_pct",v])];
-    download("aegis-report-demo.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
+    download("aegis-report.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
     audit("Exported report CSV");toast("⬇ Report CSV downloaded","ok");break;}
   case "report-json":exportReportJSON();break;
   /* academy */
@@ -1290,23 +1578,123 @@ document.addEventListener("click",e=>{
     audit("Quiz submitted: "+score+"/"+QUIZ.length);
     toast("🎓 Quiz score: <b>"+score+"/"+QUIZ.length+"</b>",score>=6?"ok":"");render(true);break;}
   case "quiz-reset":S.ui.quizAnswers={};S.ui.quizSubmitted=false;render(true);break;
+  /* v2: import templates, CRUD, backup, confirm */
+  case "tx-template":download("aegis-transactions-template.csv",TX_TEMPLATE,"text/csv");
+    audit("Downloaded transactions CSV template");toast("⬇ Sample transactions CSV downloaded","ok");break;
+  case "login-template":download("aegis-login-events-template.csv",LOGIN_TEMPLATE,"text/csv");
+    audit("Downloaded login-events CSV template");toast("⬇ Sample login-events CSV downloaded","ok");break;
+  case "readme-download":download("aegis-readme-limits.txt",
+    "AEGIS v2 - Bank Cyber Defense Command Center (real local tool)\n"+
+    "Seed data is simulated (DEMO badge). Once you import/add data the badge shows LOCAL DATA - STAYS IN YOUR BROWSER.\n"+
+    "All state persists in this browser's localStorage (key aegis-v2-state); export a backup JSON from Settings to move it.\n"+
+    "Import transactions CSV/JSON: timestamp,customer,amount,channel,device,location,beneficiary.\n"+
+    "Import login events CSV/JSON: timestamp,account,ip,device,location,result. Max 5 MB, parsed locally, never uploaded.\n"+
+    "LIMITS: defensive/local only. Not connected to any real bank; never scans, contacts or opens links/systems.\n"+
+    "Never enter real banking credentials/OTP/PIN and do not import real customer PII. Scores are transparent rule-based analysis, not a production fraud model.\n"+
+    "In a real fraud emergency in India: call your bank, dial 1930, report at cybercrime.gov.in.\n","text/plain");
+    audit("Downloaded README (limits)");toast("⬇ README downloaded","ok");break;
+  case "backup-export":if(guard("Analyst","export backups"))exportBackup();break;
+  case "clear-data":if(guard("Admin","clear local data"))
+    openConfirm("clear-data","","Clear ALL your local AEGIS data (imports, customers, incidents, rules, histories, audit) from this browser and restore the demo seed? Export a backup first if you want to keep it.");break;
+  case "confirm-yes":{const c=S.ui.confirm;S.ui.confirm=null;closeModal();if(!c)break;
+    if(c.action==="clear-data")clearMyData();
+    else if(c.action==="cust-delete"&&guard("Admin","delete customers")){
+      const cu=custById(c.id);S.customers=S.customers.filter(x=>x.id!==c.id);
+      audit("Deleted customer "+(cu?cu.name:c.id));toast("🗑️ Customer deleted","ok");render(true);}
+    else if(c.action==="inc-delete"&&guard("Analyst","delete incidents")){
+      S.incidents=S.incidents.filter(x=>x.id!==c.id);S.ui.selectedInc=null;
+      audit("Deleted incident "+c.id);toast("🗑️ Incident "+c.id+" deleted","ok");render(true);}
+    else if(c.action==="backup-import"&&pendingBackup){
+      try{applyState(pendingBackup);markUserData();S.page="settings";
+        audit("Imported workspace backup (replaced local data)");saveState();
+        toast("✅ Workspace backup restored","ok");render();}
+      catch(err){toast("⛔ Invalid backup: "+esc(err.message),"crit");}
+      pendingBackup=null;}
+    break;}
+  case "cust-add":if(guard("Analyst","add customers"))customerForm(null);break;
+  case "cust-edit":if(guard("Analyst","edit customers"))customerForm(cust());break;
+  case "cust-delete":if(guard("Admin","delete customers"))
+    openConfirm("cust-delete",id,"Delete customer "+(cust()?cust().name:id)+"? Their transactions stay in the list for audit history.");break;
+  case "cust-save":{if(!guard("Analyst","save customers"))break;
+    const name=$("#cfName").value.trim();if(!name){toast("Customer name is required","crit");break;}
+    const data={name:name.slice(0,80),city:$("#cfCity").value.trim().slice(0,60)||"Unknown",
+     avg:Math.max(1,+$("#cfAvg").value||3000),device:$("#cfDevice").value.trim().slice(0,80)||"Unknown device",
+     segment:$("#cfSegment").value,balance:Math.max(0,+$("#cfBalance").value||0)};
+    if(id){Object.assign(custById(id),data);
+      const cu=custById(id);if(!cu.devices.includes(data.device))cu.devices.push(data.device);
+      audit("Edited customer "+data.name);toast("✅ Customer updated: "+esc(data.name),"ok");}
+    else{const cu=findOrCreateCustomer(data.name,data.city,data.device,data.avg);
+      Object.assign(cu,data,{segment:data.segment,behaviour:"Added by "+S.role+" — usual "+inr(data.avg)+" payments from "+data.city+"."});
+      audit("Added customer "+data.name);toast("✅ Customer added: "+esc(data.name)+" ("+cu.id+")","ok");}
+    markUserData();closeModal();render(true);break;}
+  case "inc-new":if(guard("Analyst","create incidents"))incidentForm();break;
+  case "inc-create":{if(!guard("Analyst","create incidents"))break;
+    const title=$("#ifTitle").value.trim();if(!title){toast("Incident title is required","crit");break;}
+    const inc=addIncident(title.slice(0,140),$("#ifType").value,$("#ifPriority").value,
+      $("#ifDetail").value.trim().slice(0,1000)||"Manually created incident.");
+    inc.assignee=$("#ifAssignee").value;inc.timeline[0].text="Incident created manually by "+S.role;
+    S.ui.selectedInc=inc.id;S.ui.incFilter="All";markUserData();
+    audit("Created incident "+inc.id+": "+title);toast("🚨 Incident "+inc.id+" created","crit");
+    closeModal();render(true);break;}
+  case "inc-delete":if(guard("Analyst","delete incidents"))
+    openConfirm("inc-delete",id,"Delete incident "+id+" permanently from this browser?");break;
+  case "phish-clear-history":S.phishHistory=[];audit("Cleared phishing check history");toast("🧹 Phishing history cleared","ok");render(true);break;
+  case "log-history-open":{const h=(S.logHistory||[])[+id];
+    if(h){S.logResult=h.result;S.logName=h.name;S.ui.logFilter="All";render(true);}break;}
   /* settings */
   case "thresholds-save":{if(!guard("Admin","change thresholds"))break;
     const otp=+$("#otpRange").value,hold=+$("#holdRange").value;
     if(hold<=otp){toast("Hold threshold must be above the OTP threshold","crit");break;}
     S.settings.otpAt=otp;S.settings.holdAt=hold;S.settings.lockMinutes=clamp(+$("#lockMin").value||15,1,120);
+    S.settings.bruteThreshold=clamp(+$("#bruteN").value||5,2,50);
+    S.settings.bruteWindowMin=clamp(+$("#bruteWin").value||1,1,60);
+    S.settings.stuffingThreshold=clamp(+$("#stuffN").value||4,2,50);
+    applyLoginLocks();markUserData();
     S.transactions.forEach(t=>{if(["Allowed","OTP Check","Held"].includes(t.status)){
       t.verdict=t.score>=hold?"hold":t.score>=otp?"otp":"allow";
       t.status=t.verdict==="hold"?"Held":t.verdict==="otp"?"OTP Check":"Allowed";}});
-    audit("Thresholds updated: OTP ≥ "+otp+", Hold ≥ "+hold);
+    audit("Thresholds updated: OTP ≥ "+otp+", Hold ≥ "+hold+", brute "+S.settings.bruteThreshold+"/"+S.settings.bruteWindowMin+"min, stuffing "+S.settings.stuffingThreshold);
     toast("⚙️ Thresholds applied — OTP ≥ "+otp+", Hold ≥ "+hold,"ok");render(true);break;}
  }
 });
 document.addEventListener("change",e=>{
  const el=e.target.closest("[data-change]");const file=e.target.closest("#logFile");
+ const txFile=e.target.closest("#txFile"),loginFile=e.target.closest("#loginFile"),backupFile=e.target.closest("#backupFile");
+ if(txFile&&txFile.files&&txFile.files[0]){const f=txFile.files[0];
+  if(!guard("Analyst","import transactions")){txFile.value="";return;}
+  readImportFile(f,[".csv",".json"],text=>{try{
+    const res=importTransactions(parseImportText(text,f.name));
+    S.ui.importMsg="Imported "+res.added+" transaction(s) from "+f.name+" · "+res.flagged+" flagged OTP/Hold/Blocked · "+res.errors+" bad row(s) skipped.";
+    audit("Imported transactions from "+f.name+": "+res.added+" added, "+res.errors+" skipped");
+    addEvent("fraud","Imported "+res.added+" transactions ("+res.flagged+" flagged)","a");
+    toast("📥 "+res.added+" transactions imported, "+res.flagged+" flagged","ok");render(true);
+   }catch(err){S.ui.importMsg="Import failed: "+err.message;toast("⛔ Import failed: "+esc(err.message),"crit");render(true);}});
+  return;}
+ if(loginFile&&loginFile.files&&loginFile.files[0]){const f=loginFile.files[0];
+  if(!guard("Analyst","import login events")){loginFile.value="";return;}
+  readImportFile(f,[".csv",".json"],text=>{try{
+    const res=importLogins(parseImportText(text,f.name));
+    S.ui.loginImportMsg="Imported "+res.added+" login event(s) from "+f.name+" · "+res.errors+" bad row(s) skipped · "
+      +res.findings.length+" detection(s) now active"+(res.locked.length?" · auto-locked: "+res.locked.join(", "):"")+".";
+    audit("Imported login events from "+f.name+": "+res.added+" added, "+res.errors+" skipped");
+    addEvent("login","Imported "+res.added+" login events — "+res.findings.length+" detections","a");
+    toast("📥 "+res.added+" login events imported","ok");render(true);
+   }catch(err){S.ui.loginImportMsg="Import failed: "+err.message;toast("⛔ Import failed: "+esc(err.message),"crit");render(true);}});
+  return;}
+ if(backupFile&&backupFile.files&&backupFile.files[0]){const f=backupFile.files[0];
+  if(!guard("Admin","restore backups")){backupFile.value="";return;}
+  readImportFile(f,[".json"],text=>{try{
+    const data=JSON.parse(text);
+    if(!data||data.app!=="AEGIS"||data.version!==2||!Array.isArray(data.customers)||!Array.isArray(data.transactions))
+      throw new Error("not an AEGIS v2 workspace backup");
+    pendingBackup=data;
+    openConfirm("backup-import","","Replace ALL current local AEGIS data with this backup ("+data.customers.length+" customers, "+data.transactions.length+" transactions, saved "+(data.savedAt||"unknown")+"))?");
+   }catch(err){toast("⛔ Invalid backup file: "+esc(err.message),"crit");}});
+  return;}
  if(file&&file.files&&file.files[0]){const f=file.files[0];
+  if(f.size>MAX_IMPORT_BYTES){toast("⛔ Log file too large — capped at 5 MB","crit");return;}
   if(!/\.(log|txt|csv)$/i.test(f.name)){toast("Please choose a .log, .txt or .csv file","crit");return;}
-  f.text().then(text=>{S.logResult=LogEngine.analyse(text);S.logName=f.name;S.ui.logFilter="All";
+  f.text().then(text=>{S.logResult=LogEngine.analyse(text);recordLog(f.name,true);
    audit("Analysed uploaded log file: "+f.name);toast("🔍 "+S.logResult.findings.length+" finding(s) in "+esc(f.name),"ok");render(true);});
   return;}
  const chk=e.target.closest("[data-check]");
@@ -1321,11 +1709,13 @@ document.addEventListener("change",e=>{
  if(kind==="fraud-speed"){S.ui.speed=+el.value;toast("⏩ Stream speed "+el.value+"×");}
  if(kind==="fraud-channel"){S.ui.fraudChannel=el.value;render(true);}
  if(kind==="fraud-verdict"){S.ui.fraudVerdict=el.value;render(true);}
- if(kind==="inc-status"||kind==="inc-assignee"){
+ if(kind==="inc-status"||kind==="inc-assignee"||kind==="inc-priority"){
   if(!guard("Analyst","update incidents")){render(true);return;}
   const inc=S.incidents.find(i=>i.id===S.ui.selectedInc)||S.incidents[0];if(!inc)return;
   if(kind==="inc-status"){inc.status=el.value;inc.timeline.push({time:Date.now(),text:"Status → "+el.value});
    audit(inc.id+" status → "+el.value);toast("🚨 "+inc.id+" is now "+el.value,el.value==="Resolved"?"ok":"");}
+  else if(kind==="inc-priority"){inc.priority=el.value;inc.timeline.push({time:Date.now(),text:"Priority → "+el.value});
+   audit(inc.id+" priority → "+el.value);toast("🚨 "+inc.id+" priority: "+el.value);}
   else{inc.assignee=el.value;inc.timeline.push({time:Date.now(),text:"Assigned to "+el.value});audit(inc.id+" assigned to "+el.value);}
   render(true);}
 });
@@ -1373,9 +1763,11 @@ function liveTick(){
  }else if(roll<0.88){ // login event
   const c=S.customers[Math.floor(Math.random()*S.customers.length)];
   const fail=Math.random()<0.45;
-  S.logins.unshift({time:Date.now(),user:c.name.split(" ")[0].toLowerCase()+"."+c.name.split(" ")[1].toLowerCase(),
+  const entry={time:Date.now(),user:c.name.split(" ")[0].toLowerCase()+"."+c.name.split(" ")[1].toLowerCase(),
    ip:fail?"198.51.100."+(50+Math.floor(Math.random()*40)):"203.0.113."+(11+Math.floor(Math.random()*80)),
-   city:fail?"Unknown (VPN)":c.city,device:fail?"Unknown device":c.device,success:!fail,newDevice:fail,pwdHash:fail?"pw#"+(1000+Math.floor(Math.random()*9000)):"—"});
+   city:fail?"Unknown (VPN)":c.city,device:fail?"Unknown device":c.device,success:!fail,newDevice:fail,pwdHash:fail?"pw#"+(1000+Math.floor(Math.random()*9000)):"—"};
+  if(isListed(S.blockList,[entry.ip,entry.user])){entry.success=false;entry.blocked=true;}
+  S.logins.unshift(entry);
   S.logins=S.logins.slice(0,80);
   if(fail){S.stats.blockedLogins++;addEvent("login","Failed login blocked for "+c.name,"a");}
  }else{ // ambient system event
@@ -1385,15 +1777,16 @@ function liveTick(){
  }
  const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?document.activeElement.tagName:"");
  const modalOpen=$("#modalWrap").classList.contains("open");
+ saveState();
  if(!typing&&!modalOpen&&["command","fraud","login","incidents"].includes(S.page))render(true);
  else renderTop();
 }
 
 /* ---------- 22. Boot ---------- */
-initState();render();
+initState();const restored=loadState();if(restored)audit('Restored saved workspace from this browser');render();
 (function boot(){
- const lines=["> AEGIS core v2.6 — defensive mode only","> Loading fraud engine… OK","> Loading login guard… OK",
-  "> Phishing checker armed (links never opened)","> Simulated data stream connected","> DEMO – SIMULATED DATA"];
+ const lines=["> AEGIS core v2 — defensive, local-only mode","> Loading fraud engine… OK","> Loading login guard… OK",
+  "> Phishing checker armed (links never opened)","> Local workspace ready (data stays in your browser)","> "+badgeText()];
  const log=$("#bootLog"),fill=$("#bootFill");let i=0;
  let finished=false;const finish=()=>{if(finished)return;finished=true;const b=$("#boot");if(!b)return;b.classList.add("done");setTimeout(()=>b.remove(),600);};
  $("#bootSkip").onclick=finish;
