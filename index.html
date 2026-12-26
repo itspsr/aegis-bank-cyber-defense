@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<!-- Content-Security-Policy: as strict as a single-file app allows.
+     script-src/style-src need 'unsafe-inline' ONLY because all JS/CSS
+     is inline in this one file (no build step); everything else is
+     locked down: connect-src 'self' means the page can fetch only its
+     own origin (data/live-attacks.json) — no exfiltration endpoint,
+     no third-party APIs. Fonts come from Google Fonts only. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>AEGIS – Bank Cyber Defense Command Center</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -156,9 +164,27 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 @media(min-width:881px) and (max-width:1180px){.g3{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}#ticker span{animation:none;padding-left:0}}
 @media print{#side,#topbar,#toasts,footer,.no-print{display:none!important}body{background:#fff;color:#000}main{padding:0}.panel{border-color:#999;background:#fff;color:#000;clip-path:none}}
+/* PIN lock screen */
+#lockScreen{position:fixed;inset:0;z-index:300;background:#01030a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+#lockScreen.open{display:flex}
+#lockScreen .lock-box{border:1px solid var(--line);background:var(--panel2);padding:28px;max-width:380px;width:100%}
+#lockScreen.shake .lock-box{animation:lockShake .45s}
+@keyframes lockShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-7px)}80%{transform:translateX(7px)}}
+#lockPin{font-size:26px;letter-spacing:.5em;text-align:center;width:100%}
 </style>
 </head>
 <body data-theme="cyber">
+<div id="lockScreen" role="dialog" aria-modal="true" aria-label="Workspace locked">
+ <div class="lock-box">
+  <div class="boot-logo" style="font-size:40px">AEGIS</div>
+  <p class="muted">Workspace locked. Enter your PIN to continue.<br>
+  <span class="dim small">The PIN is a local lock for this browser — it does not encrypt localStorage.</span></p>
+  <input type="password" id="lockPin" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="••••" aria-label="PIN">
+  <p id="lockMsg" class="small" style="color:var(--amber);min-height:20px"></p>
+  <button class="btn primary" id="lockUnlock" style="width:100%">Unlock</button>
+  <button class="btn ghost sm" id="lockForgot" style="margin-top:10px">Forgot PIN? Clear workspace data…</button>
+ </div>
+</div>
 <div id="boot" role="dialog" aria-label="AEGIS boot screen">
   <div class="boot-logo">AEGIS</div>
   <div class="boot-sub">Bank Cyber Defense Command Center</div>
@@ -202,6 +228,25 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 /* ---------- 1. Utilities ---------- */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Strip control chars/newlines from feed/user strings before render/export
+   (prevents log/rule/comment injection via crafted names or reasons). */
+const cleanText=(v,max)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max||300);
+/* Prototype-pollution guard for every JSON import/restore/feed: drop
+   __proto__/constructor/prototype keys at any depth. */
+function sanitizeDeep(v,depth){depth=depth||0;if(depth>12)return null;
+ if(Array.isArray(v))return v.slice(0,10000).map(x=>sanitizeDeep(x,depth+1));
+ if(v&&typeof v==="object"){const o={};
+  for(const k of Object.keys(v)){if(k==="__proto__"||k==="constructor"||k==="prototype")continue;
+   o[k]=sanitizeDeep(v[k],depth+1);}return o;}
+ return v;}
+async function sha256Hex(text){
+ try{if(crypto&&crypto.subtle){const buf=await crypto.subtle.digest("SHA-256",
+   new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");}}catch(e){}
+ let h1=0x811c9dc5,h2=0x01000193; // fallback only where WebCrypto is unavailable
+ for(let i=0;i<text.length;i++){h1=Math.imul(h1^text.charCodeAt(i),0x01000193);
+  h2=Math.imul(h2+text.charCodeAt(i),0x85ebca6b);}
+ return "fnv-"+(h1>>>0).toString(16)+(h2>>>0).toString(16);}
 const inr=n=>"₹"+Math.round(n).toLocaleString("en-IN");
 const num=n=>Math.round(n).toLocaleString("en-IN");
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -224,7 +269,8 @@ eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12"
 check:'<path d="M4 12.5l5 5L20 6.5"/>',x:'<path d="M5 5l14 14M19 5L5 19"/>',pause:'<path d="M8 5v14M16 5v14"/>',
 play:'<path d="M7 4l13 8-13 8z"/>',download:'<path d="M12 3v12M6 10l6 6 6-6M4 21h16"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/>',
-globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/>',snow:'<path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3"/>'};
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/>',snow:'<path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3"/>',
+wall:'<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4M15 5v5"/>'};
 const icon=(n,s=19)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[n]||ICONS.shield)+'</svg>';
 
 /* ---------- 2. Detection engines (UI-free) ---------- */
@@ -494,7 +540,42 @@ function checklistFor(type){
  if(/flood|traffic|ddos/i.test(type))return ["Confirm traffic anomaly vs normal baseline","Enable rate-limiting / WAF flood rules","Scale or shed non-critical traffic","Keep core banking APIs prioritised","Monitor error rates and latency","Stand down mitigations gradually","Review capacity and update runbook"];
  return base;
 }
-function audit(action){S.audit.unshift({time:Date.now(),role:S.role,action});S.audit=S.audit.slice(0,300);saveState();}
+/* Tamper-evident audit log: each entry hash-chains to the previous
+   (SHA-256 of prevHash + time + role + action). Editing or deleting
+   an entry breaks verification. Legacy entries (pre-chain) are
+   migrated with a GENESIS-LEGACY marker. Hashing is async (WebCrypto)
+   and serialised through a queue so order is preserved. */
+let auditQueue=Promise.resolve();
+function audit(action){
+ const entry={time:Date.now(),role:S.role,action:cleanText(action,400),prev:null,hash:null};
+ S.audit.unshift(entry);S.audit=S.audit.slice(0,300);saveState();
+ auditQueue=auditQueue.then(async()=>{
+  const idx=S.audit.indexOf(entry);
+  const prevEntry=idx>=0?S.audit[idx+1]:null;
+  entry.prev=prevEntry?(prevEntry.hash||"GENESIS-LEGACY"):"GENESIS";
+  entry.hash=await sha256Hex(entry.prev+"|"+entry.time+"|"+entry.role+"|"+entry.action);
+  saveState();}).catch(()=>{});
+ return entry;}
+async function migrateAuditChain(){
+ const chronological=[...S.audit].reverse();let prev="GENESIS-LEGACY";let changed=false;
+ for(const e of chronological){
+  if(!e.hash){e.prev=prev;e.hash=await sha256Hex(prev+"|"+e.time+"|"+e.role+"|"+e.action);
+   e.legacy=true;changed=true;}
+  prev=e.hash;}
+ if(changed)saveState();}
+async function verifyAuditChain(){
+ await auditQueue;
+ const chronological=[...S.audit].reverse();let prev=null;
+ for(let i=0;i<chronological.length;i++){const e=chronological[i];
+  if(!e.hash)return {ok:false,at:i+1,total:chronological.length,reason:"entry has no hash"};
+  if(prev!==null&&e.prev!==prev)
+   return {ok:false,at:i+1,total:chronological.length,reason:"prev-hash link broken (entry edited/deleted/reordered)"};
+  const expect=await sha256Hex(e.prev+"|"+e.time+"|"+e.role+"|"+e.action);
+  if(expect!==e.hash)
+   return {ok:false,at:i+1,total:chronological.length,reason:"hash mismatch (entry content was modified)"};
+  prev=e.hash;}
+ return {ok:true,total:chronological.length,
+  legacy:chronological.filter(e=>e.legacy).length};}
 const badgeText=()=>S&&(S.hasUserData||S.mode==="empty")?"LOCAL DATA – STAYS IN YOUR BROWSER":"REAL ANONYMISED DATA – ULB 2013";
 function markUserData(){if(!S.hasUserData){S.hasUserData=true;}}
 /* ---------- Persistence (localStorage, versioned v3) ----------
@@ -514,7 +595,7 @@ function serializeState(){
   txOverrides:S.txOverrides||{},replayIdx:S.ui.replayIdx||0,
   logins:S.logins.slice(0,300),
   sessions:S.sessions,incidents:S.incidents,events:S.events.slice(0,60),audit:S.audit.slice(0,300),
-  allowList:S.allowList,blockList:S.blockList,locks:S.locks,phishHistory:S.phishHistory.slice(0,50),
+  allowList:S.allowList,blockList:S.blockList,blockIndicators:S.blockIndicators||[],neverBlock:S.neverBlock||[],locks:S.locks,phishHistory:S.phishHistory.slice(0,50),
   logResult:S.logResult,logName:S.logName,logHistory:(S.logHistory||[]).slice(0,20),rules:S.rules,
   health:S.health,stats:S.stats,quizBest:S.quizBest,
   academy:{lessonsDone:S.ui.lessonsDone,quizAnswers:S.ui.quizAnswers,quizSubmitted:S.ui.quizSubmitted},
@@ -522,6 +603,7 @@ function serializeState(){
 function saveState(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{
   localStorage.setItem(STORE_KEY,JSON.stringify(serializeState()));}catch(e){/* storage full/blocked: app keeps working in-memory */}},250);}
 function applyState(d){
+ d=sanitizeDeep(d);
  if(!d||d.app!=="AEGIS"||d.version!==3)throw new Error("Not an AEGIS v3 state");
  ["customers","transactions","logins","incidents","rules","allowList","blockList","audit"].forEach(k=>{
   if(!Array.isArray(d[k]))throw new Error("Missing "+k);});
@@ -529,6 +611,8 @@ function applyState(d){
  Object.assign(S,{hasUserData:!!d.hasUserData,collapsed:!!d.collapsed,settings:Object.assign(S.settings,d.settings||{}),
   customers:d.customers,logins:d.logins,sessions:d.sessions||[],incidents:d.incidents,
   events:d.events||S.events,audit:d.audit,allowList:d.allowList,blockList:d.blockList,
+  blockIndicators:Array.isArray(d.blockIndicators)?d.blockIndicators:[],
+  neverBlock:Array.isArray(d.neverBlock)?d.neverBlock:[],
   locks:d.locks||{},phishHistory:d.phishHistory||[],logResult:d.logResult||null,logName:d.logName||"",
   logHistory:d.logHistory||[],rules:d.rules,health:d.health??S.health,stats:d.stats||S.stats,
   quizBest:d.quizBest??null,txOverrides:d.txOverrides||{}});
@@ -549,7 +633,7 @@ function initState(keep){
   mode,hasUserData:mode==="empty",
   settings:{otpAt:40,holdAt:70,lockMinutes:15,bruteThreshold:5,bruteWindowMin:1,stuffingThreshold:4},
   customers:[],transactions:[],logins:[],sessions:[],incidents:[],events:[],audit:[],
-  allowList:[],blockList:[],locks:{},phishHistory:[],logResult:null,logName:"",logHistory:[],
+  allowList:[],blockList:[],blockIndicators:[],neverBlock:[],locks:{},phishHistory:[],logResult:null,logName:"",logHistory:[],
   simLog:[],simRunning:false,txOverrides:{},
   rules:[
    {id:"R1",name:"Very high amount (dataset €)",field:"amount",op:">",value:1000,andFlag:"none",action:"otp",enabled:false,hits:0},
@@ -563,7 +647,9 @@ function initState(keep){
   ui:{fraudQ:"",fraudChannel:"All",fraudVerdict:"All",paused:true,speed:1,selectedTx:null,manualResult:null,
       replayIdx:0,incFilter:"All",selectedInc:null,selectedCust:null,reportMode:"daily",printView:false,
       phishInput:"",phishResult:null,logFilter:"All",quizAnswers:{},quizSubmitted:false,lessonsDone:{},
-      ruleEdit:null,ruleTest:null,custQ:"",importMsg:"",loginImportMsg:"",confirm:null},
+      ruleEdit:null,ruleTest:null,custQ:"",importMsg:"",loginImportMsg:"",confirm:null,
+      blQ:"",blFilter:"All",blFormat:"iptables",blTarget:"My server",blAuth:false,
+      blPreview:null,blMsg:"",blTestResult:null,blReportDraft:"",auditVerify:""},
   quizBest:null};
  if(mode==="ulb"){
   S.transactions=loadUlbTransactions();
@@ -599,7 +685,8 @@ function guard(level,what){if(canDo(level))return true;toast("🔒 "+S.role+" ro
 const PAGES=[["command","Command Center","grid"],["fraud","Fraud Detector","activity"],["login","Login Guard","lock"],
  ["phishing","Phishing Checker","mail"],["logs","Log Analyzer","file"],["simulator","Attack Simulator","zap"],
  ["incidents","Incident Center","alert"],["customers","Customer Profiles","users"],["rules","Rule Builder","sliders"],
- ["reports","Reports","chart"],["academy","Academy","book"],["settings","Settings & Roles","gear"]];
+ ["reports","Reports","chart"],["academy","Academy","book"],["blocklist","Blocklist / Firewall","wall"],
+ ["settings","Settings & Roles","gear"]];
 const pageTitle=id=>(PAGES.find(p=>p[0]===id)||[])[1]||id;
 function head(title,sub){return '<div class="page-head"><div class="grow"><h1>'+title+'</h1><p>'+sub+'</p></div><span class="badge">'+badgeText()+'</span></div>';}
 function spark(data,color){const w=150,h=38,mx=Math.max(...data),mn=Math.min(...data);
@@ -633,7 +720,10 @@ function closeModal(){const w=$("#modalWrap");w.classList.remove("open");w.inner
 function download(name,content,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
-const csvCell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+/* CSV formula-injection guard: cells starting with = + - @ TAB CR are
+   prefixed with a single quote so spreadsheets treat them as text. */
+const csvCell=v=>{let t=String(v??"");if(/^[=+\-@\t\r]/.test(t))t="'"+t;
+ return '"'+t.replace(/"/g,'""')+'"';};
 
 /* ---------- 4b. Live cyber-attack layer (hourly, same-origin) ----------
    A GitHub Actions workflow refreshes data/live-attacks.json every
@@ -1060,7 +1150,8 @@ function pageLogin(){
  +'</div>':'<p class="muted small">Allow list is empty.</p>')+'<div class="row" style="margin-top:12px"><input type="text" id="allowInput" placeholder="IP or username to allow" style="flex:1;min-width:160px"><button class="btn sm primary" data-act="list-add" data-list="allow">Add</button></div>'
  +'<h2 style="margin-top:20px">'+icon("x")+' Block list</h2><div class="list">'
  +(S.blockList.length?S.blockList.map((a,i)=>'<div class="li"><span class="pill r">BLOCK</span><div class="grow"><b class="mono">'+esc(a.value)+'</b><div class="muted small">'+esc(a.note)+'</div></div><button class="btn sm ghost" data-act="list-remove" data-list="block" data-id="'+i+'">Remove</button></div>').join("")
- +'</div>':'<p class="muted small">Block list is empty.</p>')+'<div class="row" style="margin-top:12px"><input type="text" id="blockInput" placeholder="IP or username to block" style="flex:1;min-width:160px"><button class="btn sm danger" data-act="list-add" data-list="block">Block</button></div></section>'
+ +'</div>':'<p class="muted small">Block list is empty.</p>')+'<div class="row" style="margin-top:12px"><input type="text" id="blockInput" placeholder="IP or username to block" style="flex:1;min-width:160px"><button class="btn sm danger" data-act="list-add" data-list="block">Block</button></div>'
+ +'<p class="dim small" style="margin-top:10px">Blocking attacker IPs at your own server firewall? Use <button class="btn sm ghost" data-nav="blocklist">Blocklist / Firewall</button> — entries sync into this list.</p></section>'
  +'<section class="panel"><h2>'+icon("users")+' Session viewer</h2><div class="list">'
  +(S.sessions.length?S.sessions.map(s=>'<div class="li"><div class="grow"><b>'+esc(s.user)+'</b>'+(s.current?' <span class="pill c">current session</span>':"")+'<div class="muted small mono">'+esc(s.id)+' · '+esc(s.ip)+' · '+esc(s.city)+'</div><div class="dim small">'+esc(s.device)+' · started '+dateFmt(s.started)+'</div></div><button class="btn sm danger" data-act="session-end" data-id="'+s.id+'">End session</button></div>').join("")
  +'</div>':'<p class="muted">No sessions loaded — sessions appear from your imported/added data only.</p>')+'<p class="dim small">Ending a session removes it from this local workspace and is audit-logged.</p></section>'
@@ -1490,15 +1581,26 @@ function pageSettings(){
  +'<button class="btn primary" data-act="thresholds-save" style="width:100%;margin-top:14px">Apply thresholds</button>'
  +'<h2 style="margin-top:22px">'+icon("download")+' Workspace backup & data</h2>'
  +'<p class="muted small">Data mode: <b style="color:var(--cyan)">'+badgeText()+'</b>. Everything (customers, transactions, logins, incidents, rules, lists, histories, settings, audit) is saved in localStorage in this browser and survives reloads. Your data is never uploaded or sent anywhere — the app only fetches this site\'s own hourly <span class="mono">data/live-attacks.json</span> for the globe\'s live-attack layer (plus Google Fonts).</p>'
- +'<div class="row"><button class="btn primary sm" data-act="backup-export">'+icon("download",15)+' Export backup JSON</button>'
+ +'<div class="row"><button class="btn primary sm" data-act="backup-export-enc">'+icon("lock",15)+' Export encrypted backup (passphrase)</button>'
+ +'<button class="btn sm ghost" data-act="backup-export">'+icon("download",15)+' Export plain backup JSON ⚠️ readable</button>'
  +'<label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">Import backup JSON<input type="file" id="backupFile" accept=".json" aria-label="Import workspace backup JSON" style="display:none"></label></div>'
+ +'<p class="dim small">Plain backup is readable JSON — anyone with the file can read your workspace. Prefer the encrypted backup for storage/sharing.</p>'
+ +'<h2 style="margin-top:22px">'+icon("lock")+' Workspace PIN lock</h2>'
+ +'<p class="muted small">Optional 4–8 digit PIN, stored only as a salted PBKDF2-HMAC-SHA256 hash. Locks on load, on demand, and after 10 minutes idle. <b>Honest limit:</b> the PIN does not encrypt localStorage — it stops casual access in this browser, not someone with your browser profile. Forgot PIN = clear workspace (no backdoor).</p>'
+ +'<div class="row"><input type="password" id="pinSetInput" inputmode="numeric" maxlength="8" placeholder="New PIN (4–8 digits)" autocomplete="new-password" style="flex:1;min-width:160px">'
+ +'<button class="btn sm primary" data-act="pin-set">'+(pinRecord()?"Change PIN":"Set PIN & enable lock")+'</button></div>'
+ +'<div class="row" style="margin-top:10px"><button class="btn sm" data-act="pin-lock-now" '+(pinRecord()?"":"disabled")+'>Lock now</button>'
+ +'<button class="btn sm danger" data-act="pin-disable" '+(pinRecord()?"":"disabled")+'>Disable PIN lock</button>'
+ +'<span class="dim small">'+(pinRecord()?"PIN lock is ON for this browser.":"PIN lock is off.")+'</span></div>'
  +'<p class="muted small" style="margin-top:12px">Restore reloads the real ULB dataset sample and removes your local changes. Clear empties the workspace completely (no demo seed comes back) — import your own data or restore ULB afterwards.</p>'
  +'<div class="row"><button class="btn danger" data-act="reset-data">Restore ULB dataset</button>'
  +'<button class="btn danger" data-act="clear-data">Clear all — empty workspace</button>'
  +'<button class="btn ghost" data-act="readme-download">Download README (limits)</button></div>'
  +'</section>'
- +'<section class="panel"><h2>'+icon("file")+' Audit log <span class="pill c">'+S.audit.length+' entries</span></h2>'
- +'<p class="muted small">Every action in the console — including denied attempts — is recorded here with the active role.</p>'
+ +'<section class="panel"><h2>'+icon("file")+' Audit log <span class="pill c">'+S.audit.length+' entries</span> <span class="pill g">hash-chained</span></h2>'
+ +'<p class="muted small">Every action — including denied attempts — is recorded with the active role and SHA-256 hash-chained to the previous entry, so edits/deletions are detectable.</p>'
+ +'<div class="row"><button class="btn sm primary" data-act="audit-verify">Verify audit chain</button>'
+ +(S.ui.auditVerify?'<span class="small">'+esc(S.ui.auditVerify)+'</span>':"")+'</div>'
  +'<div class="list" style="max-height:560px;overflow-y:auto">'
  +S.audit.map(a=>'<div class="li"><span class="pill '+(a.role==="Admin"?"m":a.role==="Analyst"?"c":"n")+'">'+esc(a.role)+'</span><div class="grow">'+esc(a.action)+'</div><span class="dim small mono">'+timeFmt(a.time)+'</span></div>').join("")
  +'</div>'
@@ -1509,12 +1611,550 @@ function pageSettings(){
  +'<li>Pasted links are analysed as text — never opened or fetched.</li>'
  +'<li>Uploaded logs are parsed locally in the browser, never uploaded.</li>'
  +'<li>Risk scores are a transparent teaching rule evaluated in REPORT.md, not a production fraud model. 2013 European data — do not generalise to modern payments.</li>'
- +'<li>Never enter real banking credentials/OTP/PIN, and do not import real customer PII.</li></ul>'
+ +'<li>Never enter real banking credentials/OTP/PIN, and do not import real customer PII.</li>'
+ +'<li>Blocklist / Firewall only generates rules for a server you own or administer — it never connects to or changes any real bank server. Copy/download requires the authorisation checkbox.</li>'
+ +'<li>PIN lock is a local browser lock, not localStorage encryption. Encrypted backup (AES-GCM) protects exported data.</li></ul>'
  +'</section></div>';
 }
+
+/* ---------- 16b. Blocklist / Firewall Rule Builder ----------
+   Defensive, local-only tool for a server the user owns or is
+   authorised to administer. AEGIS never connects to, scans, or
+   changes any real bank (or any third-party) server: it builds a
+   vetted indicator list and generates firewall/WAF rules that the
+   admin reviews and applies themselves, with rollback commands.
+   Copy/download of rules is gated by an explicit authorisation
+   checkbox. Indicators, allowlist and audit entries persist in
+   localStorage; nothing is sent anywhere. */
+const BL_EXPIRY={"1h":3600e3,"24h":24*3600e3,"7d":7*24*3600e3,"30d":30*24*3600e3,"permanent":null};
+const BL_SEVERITY=["Low","Medium","High","Critical"];
+const BL_FORMATS={
+ iptables:{label:"iptables / ip6tables (Linux)",file:"aegis-blocklist-iptables.sh"},
+ nftables:{label:"nftables (Linux)",file:"aegis-blocklist.nft"},
+ ufw:{label:"UFW (Ubuntu/Debian)",file:"aegis-blocklist-ufw.sh"},
+ nginx:{label:"Nginx deny list",file:"aegis-blocklist-nginx.conf"},
+ apache:{label:"Apache 2.4 (Require not ip)",file:"aegis-blocklist-apache.conf"},
+ cloudflare:{label:"Cloudflare WAF expression",file:"aegis-blocklist-cloudflare.txt"},
+ aws:{label:"AWS WAF IP-set JSON",file:"aegis-blocklist-aws-waf.json"},
+ windows:{label:"Windows Firewall (PowerShell)",file:"aegis-blocklist-windows.ps1"},
+ fail2ban:{label:"fail2ban (banip commands)",file:"aegis-blocklist-fail2ban.sh"}};
+const BlocklistEngine={
+ parseIPv4(s){const parts=String(s).split(".");if(parts.length!==4)return null;
+  const nums=[];for(const p of parts){if(!/^\d{1,3}$/.test(p))return null;
+   const n=+p;if(n>255)return null;nums.push(n);}
+  return {nums,value:nums.join("."),int:((nums[0]<<24)>>>0)+(nums[1]<<16)+(nums[2]<<8)+nums[3]};},
+ parseIPv6(s){let str=String(s).trim().toLowerCase();if(!str.includes(":")||str.includes("%"))return null;
+  if(str.includes(".")){const i=str.lastIndexOf(":");const v4=this.parseIPv4(str.slice(i+1));
+   if(!v4)return null;str=str.slice(0,i+1)+((v4.nums[0]<<8)+v4.nums[1]).toString(16)+":"+((v4.nums[2]<<8)+v4.nums[3]).toString(16);}
+  const halves=str.split("::");if(halves.length>2)return null;
+  const parsePart=p=>p===""?[]:p.split(":").map(g=>/^[0-9a-f]{1,4}$/.test(g)?parseInt(g,16):NaN);
+  let groups;
+  if(halves.length===2){const a=parsePart(halves[0]),b=parsePart(halves[1]);
+   if(a.length+b.length>7)return null;
+   groups=a.concat(Array(8-a.length-b.length).fill(0),b);}
+  else{groups=parsePart(str);if(groups.length!==8)return null;}
+  if(groups.some(g=>isNaN(g)||g<0||g>65535))return null;
+  let big=0n;groups.forEach(g=>{big=(big<<16n)+BigInt(g);});
+  // Canonical compressed form (longest zero run >= 2).
+  let best=-1,bestLen=0,cur=-1,curLen=0;
+  groups.forEach((g,i)=>{if(g===0){if(cur<0){cur=i;curLen=1;}else curLen++;
+    if(curLen>bestLen){best=cur;bestLen=curLen;}}else{cur=-1;curLen=0;}});
+  let value;
+  if(bestLen>=2){const left=groups.slice(0,best).map(g=>g.toString(16)).join(":");
+   const right=groups.slice(best+bestLen).map(g=>g.toString(16)).join(":");
+   value=(left?left:"")+ "::" + (right?right:"");}
+  else value=groups.map(g=>g.toString(16)).join(":");
+  return {groups,value,big};},
+ private4(int){const ranges=[[0x00000000,8,"0.0.0.0/8 (software scope)"],[0x0a000000,8,"10.0.0.0/8 (private)"],
+   [0x64400000,10,"100.64.0.0/10 (CGNAT shared)"],[0x7f000000,8,"127.0.0.0/8 (loopback)"],
+   [0xa9fe0000,16,"169.254.0.0/16 (link-local)"],[0xac100000,12,"172.16.0.0/12 (private)"],
+   [0xc0000000,24,"192.0.0.0/24 (IETF special)"],[0xc0000200,24,"192.0.2.0/24 (TEST-NET-1 documentation)"],
+   [0xc0a80000,16,"192.168.0.0/16 (private)"],[0xc6120000,15,"198.18.0.0/15 (benchmarking)"],
+   [0xc6336400,24,"198.51.100.0/24 (TEST-NET-2 documentation)"],
+   [0xcb007100,24,"203.0.113.0/24 (TEST-NET-3 documentation)"],
+   [0xe0000000,4,"224.0.0.0/4 (multicast)"],[0xf0000000,4,"240.0.0.0/4 (reserved)"]];
+  for(const [net,prefix,label] of ranges){const mask=prefix===0?0:(0xffffffff<<(32-prefix))>>>0;
+   if(((int&mask)>>>0)===net)return label;}
+  return "";},
+ private6(big){const inRange=(net,prefix)=>{const shift=128n-BigInt(prefix);
+   return (big>>shift)===(net>>shift);};
+  const ranges=[[0n,128,"::/128 (unspecified)"],[1n,128,"::1/128 (loopback)"],
+   [0xfe80n<<112n,10,"fe80::/10 (link-local)"],[0xfc00n<<112n,7,"fc00::/7 (unique local)"],
+   [0xff00n<<112n,8,"ff00::/8 (multicast)"],[0x20010db8n<<96n,32,"2001:db8::/32 (documentation)"],
+   [0x0100n<<112n,64,"100::/64 (discard-only)"]];
+  for(const [net,prefix,label] of ranges)if(inRange(net,prefix))return label;
+  return "";},
+ parse(raw){let s=String(raw??"").trim();if(!s)return {error:"empty value"};
+  // Accept a pasted URL by taking its host (never fetched/opened).
+  const urlMatch=s.match(/^[a-z][a-z0-9+.-]*:\/\/([^/?#\s]+)/i);
+  if(urlMatch)s=urlMatch[1].replace(/^[^@]*@/,"").replace(/:\d+$/,"");
+  s=s.replace(/^\[(.*)\]$/,"$1").replace(/\.$/,"");
+  if(s.includes("/")){
+   const [addr,prefixStr]=s.split("/");const prefix=Number(prefixStr);
+   const v4=this.parseIPv4(addr),v6=v4?null:this.parseIPv6(addr);
+   if(!v4&&!v6)return {error:"invalid CIDR address: "+s};
+   const max=v4?32:128;
+   if(!/^\d+$/.test(prefixStr)||prefix<0||prefix>max)return {error:"invalid CIDR prefix: "+s};
+   let network,flag="";
+   if(v4){const mask=prefix===0?0:(0xffffffff<<(32-prefix))>>>0;
+    const net=(v4.int&mask)>>>0;
+    network=[net>>>24,(net>>>16)&255,(net>>>8)&255,net&255].join(".");
+    flag=this.private4(net);
+    if(prefix<8)flag=flag||"very broad range (/"+prefix+") — would block huge parts of the internet";}
+   else{const shift=128n-BigInt(prefix);
+    const net=(v6.big>>shift)<<shift;
+    const groups=[];let rest=net;
+    for(let i=0;i<8;i++){groups.unshift(Number(rest&0xffffn));rest>>=16n;}
+    network=this.parseIPv6(groups.map(g=>g.toString(16)).join(":")).value;
+    flag=this.private6(net);
+    if(prefix<16)flag=flag||"very broad range (/"+prefix+") — would block huge parts of the internet";}
+   return {value:network+"/"+prefix,type:"CIDR",version:v4?4:6,prefix,
+    private:!!flag,flagReason:flag};}
+  const v4=this.parseIPv4(s);
+  if(v4){const flag=this.private4(v4.int);
+   return {value:v4.value,type:"IPv4",version:4,private:!!flag,flagReason:flag};}
+  if(/^\d+\.\d+\.\d+\.\d+$/.test(s))return {error:"invalid IPv4 address: "+s};
+  const v6=this.parseIPv6(s);
+  if(v6){const flag=this.private6(v6.big);
+   return {value:v6.value,type:"IPv6",version:6,private:!!flag,flagReason:flag};}
+  if(s.includes(":"))return {error:"invalid IPv6 address: "+s};
+  const domain=s.toLowerCase();
+  if(domain.length>253||!domain.includes("."))return {error:"not a valid IP, CIDR or domain: "+s};
+  const labels=domain.split(".");
+  const tld=labels[labels.length-1];
+  if(!/^[a-z]{2,63}$/.test(tld)&&!/^xn--[a-z0-9-]+$/.test(tld))
+   return {error:"invalid domain TLD: "+s};
+  if(labels.some(l=>!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(l)||l.length>63))
+   return {error:"invalid domain: "+s};
+  if(["localhost","local","internal","home","lan","corp"].includes(tld))
+   return {value:domain,type:"Domain",version:0,private:true,
+    flagReason:"internal/local domain name (."+tld+")"};
+  return {value:domain,type:"Domain",version:0,private:false,flagReason:""};},
+ /* Does indicator `entry` (parsed) cover query `q` (parsed)? */
+ covers(entry,q){
+  if(entry.type==="Domain")return q.type==="Domain"&&(q.value===entry.value||q.value.endsWith("."+entry.value));
+  if(q.type==="Domain")return false;
+  if(entry.version!==q.version)return false;
+  if(entry.type==="CIDR"){
+   const eAddr=this.parse(entry.value.split("/")[0]),qAddr=this.parse(q.value.split("/")[0]);
+   const qPrefix=q.type==="CIDR"?q.prefix:(q.version===4?32:128);
+   if(qPrefix<entry.prefix)return false;
+   if(entry.version===4){const mask=entry.prefix===0?0:(0xffffffff<<(32-entry.prefix))>>>0;
+    return ((this.parseIPv4(eAddr.value).int&mask)>>>0)===((this.parseIPv4(qAddr.value).int&mask)>>>0);}
+   const shift=128n-BigInt(entry.prefix);
+   return (this.parseIPv6(eAddr.value).big>>shift)===(this.parseIPv6(qAddr.value).big>>shift);}
+  return q.type!=="CIDR"&&entry.value===q.value;},
+ overlaps(a,b){return this.covers(a,b)||this.covers(b,a);},
+ extract(text){const src=String(text||"");const found=new Map(),invalid=[];
+  const addCandidate=c=>{const p=this.parse(c);
+   if(p.error){if(!invalid.includes(c))invalid.push(c);return;}
+   if(!found.has(p.value.toLowerCase()))found.set(p.value.toLowerCase(),p);};
+  let work=src;
+  // CIDRs first, then blank them out so their address is not re-added.
+  work=work.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\/\d{1,2}\b/g,m=>{addCandidate(m);return " ";});
+  work=work.replace(/\b[0-9a-fA-F:]*:[0-9a-fA-F:]+\/\d{1,3}\b/g,m=>{addCandidate(m);return " ";});
+  work.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,m=>{addCandidate(m);return m;});
+  // IPv6 candidates (must contain :: or be a full 8-group address).
+  work.replace(/\b(?:[0-9a-fA-F]{1,4}:)+:(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?\b|\b::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})+|[0-9a-fA-F]{1,4})\b|\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b/g,
+   m=>{addCandidate(m);return m;});
+  const fileExt=new Set(["txt","csv","log","json","html","htm","js","css","png","jpg","jpeg","gif","svg","pdf","zip","exe","dll","php","asp","aspx","jsp","xml","md","sh","py"]);
+  work.replace(/\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}\b/g,m=>{
+   const tld=m.split(".").pop().toLowerCase();
+   if(fileExt.has(tld))return m;
+   addCandidate(m);return m;});
+  return {found:[...found.values()],invalid};}
+};
+const blNow=()=>Date.now();
+const blExpired=e=>e.expiresAt!==null&&e.expiresAt!==undefined&&e.expiresAt<=blNow();
+function blExpiryLabel(e){if(e.expiresAt===null||e.expiresAt===undefined)return "permanent";
+ const ms=e.expiresAt-blNow();if(ms<=0)return "expired "+dateFmt(e.expiresAt);
+ const mins=Math.round(ms/60000);
+ const left=mins<60?mins+"m":mins<1440?Math.round(mins/60)+"h":Math.round(mins/1440)+"d";
+ return "expires in "+left+" ("+dateFmt(e.expiresAt)+")";}
+function blAllowConflict(entry){
+ const parsed=BlocklistEngine.parse(entry.value);if(parsed.error)return null;
+ const lists=[...(S.neverBlock||[]).map(v=>({value:v.value,list:"never-block list"})),
+  ...(S.allowList||[]).map(v=>({value:v.value,list:"Login Guard allow list"}))];
+ for(const a of lists){const ap=BlocklistEngine.parse(a.value);
+  if(!ap.error&&BlocklistEngine.overlaps(parsed,ap))return a;}
+ return null;}
+function blSyncLogin(entry){
+ const key=String(entry.value).toLowerCase();
+ const shouldSync=entry.enabled&&!blExpired(entry)&&entry.type!=="Domain"&&!blAllowConflict(entry);
+ const idx=S.blockList.findIndex(b=>String(b.value).toLowerCase()===key
+  &&String(b.note||"").startsWith("Blocklist module"));
+ if(shouldSync&&idx<0)S.blockList.push({value:entry.value,
+  note:"Blocklist module — "+(entry.reason||entry.source||"attacker indicator")});
+ if(!shouldSync&&idx>=0)S.blockList.splice(idx,1);}
+function addBlockIndicators(items,opts){
+ opts=opts||{};const expiryMs=BL_EXPIRY[opts.expiry||"7d"];
+ const res={added:0,merged:0,invalid:[],private:0,conflicts:0};
+ (items||[]).forEach(item=>{
+  const raw=typeof item==="string"?item:item.value;
+  const parsed=BlocklistEngine.parse(raw);
+  if(parsed.error){res.invalid.push(String(raw).slice(0,80)+" ("+parsed.error+")");return;}
+  const source=cleanText((item&&item.source)||opts.source||"Manual",80);
+  const reason=cleanText((item&&item.reason)||opts.reason||"",200);
+  const severity=BL_SEVERITY.includes(item&&item.severity)?item.severity
+   :(BL_SEVERITY.includes(opts.severity)?opts.severity:"Medium");
+  const expiresAt=expiryMs===null||expiryMs===undefined?null:blNow()+expiryMs;
+  const existing=S.blockIndicators.find(e=>e.value.toLowerCase()===parsed.value.toLowerCase());
+  if(existing){
+   existing.enabled=true;
+   existing.expiresAt=(existing.expiresAt===null||expiresAt===null)?null
+    :Math.max(existing.expiresAt,expiresAt);
+   if(BL_SEVERITY.indexOf(severity)>BL_SEVERITY.indexOf(existing.severity))
+    existing.severity=severity;
+   if(source&&!existing.source.includes(source))
+    existing.source=(existing.source+"; "+source).slice(0,160);
+   if(reason&&!existing.reason.includes(reason))
+    existing.reason=(existing.reason?existing.reason+"; ":"")+reason;
+   existing.reason=existing.reason.slice(0,300);
+   res.merged++;blSyncLogin(existing);return;}
+  const entry={id:"BL-"+blNow().toString(36)+"-"+Math.floor(Math.random()*1e6).toString(36),
+   value:parsed.value,type:parsed.type,version:parsed.version,
+   private:!!parsed.private,flagReason:parsed.flagReason||"",overridePrivate:false,
+   source,reason,severity,addedAt:blNow(),expiresAt,enabled:true};
+  S.blockIndicators.unshift(entry);res.added++;
+  if(entry.private)res.private++;
+  if(blAllowConflict(entry))res.conflicts++;
+  blSyncLogin(entry);});
+ if(res.added||res.merged)markUserData();
+ return res;}
+function blClassify(format){
+ const included=[],excluded=[];
+ (S.blockIndicators||[]).forEach(e=>{
+  if(!e.enabled){excluded.push({value:e.value,reason:"disabled"});return;}
+  if(blExpired(e)){excluded.push({value:e.value,reason:"expired"});return;}
+  const conflict=blAllowConflict(e);
+  if(conflict){excluded.push({value:e.value,
+   reason:"allowlisted ("+conflict.value+" in "+conflict.list+")"});return;}
+  if(e.private&&!e.overridePrivate){excluded.push({value:e.value,
+   reason:"private/reserved — "+(e.flagReason||"flagged")+" (override per-entry to include)"});return;}
+  if(e.type==="Domain"&&!["cloudflare"].includes(format)){
+   excluded.push({value:e.value,reason:"domain — "+BL_FORMATS[format].label+" blocks by IP; use Cloudflare WAF or your DNS/mail gateway"});return;}
+  included.push(e);});
+ return {included,excluded};}
+function generateBlockRules(format,target){
+ format=BL_FORMATS[format]?format:"iptables";
+ target=cleanText(target||"My server",60).replace(/[^\w .@-]/g,"")||"My server";
+ const {included,excluded}=blClassify(format);
+ const v4=included.filter(e=>e.version===4).map(e=>e.value);
+ const v6=included.filter(e=>e.version===6).map(e=>e.value);
+ const domains=included.filter(e=>e.type==="Domain").map(e=>e.value);
+ const ips=v4.concat(v6);
+ const date=new Date().toISOString();
+ const header=["Generated by AEGIS Blocklist / Firewall Rule Builder",
+  "Target profile: "+target+"  |  Generated: "+date,
+  "Entries included: "+included.length+"  |  Excluded: "+excluded.length
+   +(excluded.length?" (reasons: "+[...new Set(excluded.map(x=>x.reason.split(" — ")[0].split(" (")[0]))].join("; ")+")":""),
+  "REVIEW BEFORE APPLYING. Test in staging first, keep console/out-of-band",
+  "access open so you cannot lock yourself out, and verify each indicator",
+  "is still malicious (shared hosting / recycled IPs cause false positives).",
+  "Apply only on a server you own or are authorised to administer.",
+  "AEGIS does not connect to or change any server — you apply these rules."];
+ const hash=header.map(l=>"# "+cleanText(l,500)).join("\n");
+ let body="",rollback="";
+ if(format==="iptables"){
+  body="#!/bin/sh\n"+hash+"\nset -e\n"
+   +v4.map(ip=>"iptables -I INPUT -s "+ip+" -j DROP  # AEGIS block").join("\n")
+   +(v4.length&&v6.length?"\n":"")
+   +v6.map(ip=>"ip6tables -I INPUT -s "+ip+" -j DROP  # AEGIS block").join("\n")
+   +(ips.length?"\n":"# (no IP entries included)\n")
+   +"# Persist with your distro tooling (e.g. iptables-save / netfilter-persistent).\n";
+  rollback="# ROLLBACK — remove exactly the rules above:\n"
+   +v4.map(ip=>"iptables -D INPUT -s "+ip+" -j DROP").join("\n")
+   +(v4.length&&v6.length?"\n":"")
+   +v6.map(ip=>"ip6tables -D INPUT -s "+ip+" -j DROP").join("\n")+"\n";}
+ else if(format==="nftables"){
+  body=hash+"\ntable inet aegis_blocklist {\n  chain input {\n"
+   +"    type filter hook input priority -10; policy accept;\n"
+   +(v4.length?"    ip saddr { "+v4.join(", ")+" } drop\n":"")
+   +(v6.length?"    ip6 saddr { "+v6.join(", ")+" } drop\n":"")
+   +(ips.length?"":"    # (no IP entries included)\n")
+   +"  }\n}\n# Apply: sudo nft -f aegis-blocklist.nft\n";
+  rollback="# ROLLBACK:\n# sudo nft delete table inet aegis_blocklist\n";}
+ else if(format==="ufw"){
+  body="#!/bin/sh\n"+hash+"\nset -e\n"
+   +ips.map(ip=>"sudo ufw deny from "+ip+" to any comment 'AEGIS block'").join("\n")
+   +(ips.length?"\n":"# (no IP entries included)\n");
+  rollback="# ROLLBACK:\n"
+   +ips.map(ip=>"sudo ufw delete deny from "+ip+" to any").join("\n")+"\n";}
+ else if(format==="nginx"){
+  body=header.map(l=>"# "+cleanText(l,500)).join("\n")
+   +"\n# Include inside the server {} (or http {}) block, before allow rules.\n"
+   +ips.map(ip=>"deny "+ip+";").join("\n")
+   +(ips.length?"\n":"# (no IP entries included)\n")
+   +"# Then: sudo nginx -t && sudo systemctl reload nginx\n";
+  rollback="# ROLLBACK: delete the deny lines above (or remove this include),\n"
+   +"# then: sudo nginx -t && sudo systemctl reload nginx\n";}
+ else if(format==="apache"){
+  body=header.map(l=>"# "+cleanText(l,500)).join("\n")
+   +"\n# Place inside <Directory> / <Location> / virtual-host context (Apache 2.4).\n"
+   +"<RequireAll>\n    Require all granted\n"
+   +ips.map(ip=>"    Require not ip "+ip).join("\n")
+   +(ips.length?"\n":"    # (no IP entries included)\n")
+   +"</RequireAll>\n# Then: sudo apachectl configtest && sudo systemctl reload apache2\n";
+  rollback="# ROLLBACK: remove the <RequireAll> block above,\n"
+   +"# then: sudo apachectl configtest && sudo systemctl reload apache2\n";}
+ else if(format==="cloudflare"){
+  const parts=[];
+  if(ips.length)parts.push("(ip.src in {"+ips.join(" ")+"})");
+  domains.forEach(d=>parts.push('(http.host eq "'+d+'")'));
+  body=header.map(l=>"# "+cleanText(l,500)).join("\n")
+   +"\n# Cloudflare dashboard > Security > WAF > Custom rules > Create rule.\n"
+   +"# Paste ONLY the expression line below, action: Block.\n"
+   +(parts.length?parts.join(" or "):"(ip.src in {})")
+   +"\n# Note: http.host matches requests FOR that hostname reaching your zone;\n"
+   +"# it does not block a source domain. IP entries block by source address.\n";
+  rollback="# ROLLBACK: disable or delete the AEGIS custom WAF rule in the\n"
+   +"# Cloudflare dashboard (Security > WAF > Custom rules).\n";}
+ else if(format==="aws"){
+  const sets=[];
+  if(v4.length)sets.push({Name:"AEGIS-Blocklist-IPv4",Scope:"REGIONAL",
+   Description:"AEGIS attacker blocklist for "+target+" ("+date+")",
+   IPAddressVersion:"IPV4",Addresses:v4.map(ip=>ip.includes("/")?ip:ip+"/32")});
+  if(v6.length)sets.push({Name:"AEGIS-Blocklist-IPv6",Scope:"REGIONAL",
+   Description:"AEGIS attacker blocklist for "+target+" ("+date+")",
+   IPAddressVersion:"IPV6",Addresses:v6.map(ip=>ip.includes("/")?ip:ip+"/128")});
+  body=JSON.stringify({_comment:header.join(" "),
+   note:"Create each IP set (aws wafv2 create-ip-set), then reference it from a Web ACL rule with Action Block. Scope REGIONAL for ALB/API Gateway; use CLOUDFRONT scope (us-east-1) for CloudFront.",
+   IPSets:sets,
+   rollback:"Remove the rule from the Web ACL, then delete the IP set(s): aws wafv2 delete-ip-set --scope REGIONAL --id <id> --lock-token <token>"},
+   null,2)+"\n";
+  rollback="";}
+ else if(format==="windows"){
+  const name="AEGIS Block - "+target;
+  body=header.map(l=>"# "+cleanText(l,500)).join("\n")
+   +"\n# Run in an elevated PowerShell. Review the address list first.\n"
+   +(ips.length?"New-NetFirewallRule -DisplayName \""+name+"\" -Direction Inbound -Action Block -RemoteAddress "
+     +ips.map(ip=>'"'+ip+'"').join(",")+"\n":"# (no IP entries included)\n");
+  rollback="# ROLLBACK:\nRemove-NetFirewallRule -DisplayName \""+name+"\"\n";}
+ else if(format==="fail2ban"){
+  body="#!/bin/sh\n"+hash+"\n"
+   +"# fail2ban bans via your existing jail action (iptables/nftables).\n"
+   +"# Replace 'sshd' with your jail name (fail2ban-client status lists jails).\n"
+   +"# Suggested jail.local snippet:\n"
+   +"# [sshd]\n# enabled = true\n# bantime = 86400\n# findtime = 600\n# maxretry = 5\n"
+   +ips.map(ip=>"sudo fail2ban-client set sshd banip "+ip).join("\n")
+   +(ips.length?"\n":"# (no IP entries included)\n");
+  rollback="# ROLLBACK:\n"
+   +ips.map(ip=>"sudo fail2ban-client set sshd unbanip "+ip).join("\n")+"\n";}
+ const text=body+(rollback?"\n"+rollback:"");
+ return {text,included,excluded,filename:BL_FORMATS[format].file,format,target};}
+function testBlock(query){
+ const parsed=BlocklistEngine.parse(query);
+ if(parsed.error)return {verdict:"INVALID",detail:parsed.error};
+ const allowLists=[...(S.neverBlock||[]).map(v=>({value:v.value,list:"never-block list"})),
+  ...(S.allowList||[]).map(v=>({value:v.value,list:"Login Guard allow list"}))];
+ for(const a of allowLists){const ap=BlocklistEngine.parse(a.value);
+  if(!ap.error&&BlocklistEngine.covers(ap,parsed))
+   return {verdict:"ALLOWED",detail:"Allowlisted by "+a.value+" ("+a.list+") — never blocked."};}
+ let inactive=null;
+ for(const e of S.blockIndicators||[]){
+  const ep=BlocklistEngine.parse(e.value);if(ep.error)continue;
+  if(BlocklistEngine.covers(ep,parsed)){
+   if(e.enabled&&!blExpired(e))
+    return {verdict:"BLOCKED",detail:"Matched "+e.value+" ("+e.type+", "+e.severity
+     +", source: "+e.source+", "+blExpiryLabel(e)+")."
+     +(blAllowConflict(e)?" Note: also allowlisted — excluded from generated rules.":"")};
+   inactive=e;}}
+ if(inactive){blSyncLogin(inactive);return {verdict:"NOT LISTED",
+  detail:"Matches "+inactive.value+" but it is "+(!inactive.enabled?"disabled":"expired")
+   +" — not blocking."};}
+ if(isListed(S.blockList,[parsed.value]))
+  return {verdict:"BLOCKED",detail:"Listed in the Login Guard block list (exact match)."};
+ return {verdict:"NOT LISTED",detail:"No active blocklist entry covers "+parsed.value+"."};}
+function generateIncidentDraft(){
+ const active=(S.blockIndicators||[]).filter(e=>e.enabled&&!blExpired(e));
+ const bySource={};active.forEach(e=>{bySource[e.source]=(bySource[e.source]||0)+1;});
+ const lines=["Subject: Cyber incident report — attacker indicators blocked on "
+   +(S.ui.blTarget||"My server"),
+  "","To: incident@cert-in.org.in (CERT-In) — send from your organisation's official email",
+  "Date/time of report: "+new Date().toLocaleString("en-IN")+" IST",
+  "Organisation: [your organisation name]   Contact: [name, phone, email]",
+  "Affected system: "+(S.ui.blTarget||"My server")+" [hostname / IP / service]",
+  "","Summary:",
+  "We observed malicious source indicators against our server and have",
+  "blocked them at our firewall/WAF. Active blocked indicators: "+active.length
+   +" of "+(S.blockIndicators||[]).length+" recorded.",
+  "Sources: "+(Object.entries(bySource).map(([k,v])=>k+" ("+v+")").join(", ")||"none"),
+  "","Indicators (value | type | severity | source | first recorded | expiry):"];
+ active.slice(0,100).forEach(e=>lines.push("- "+e.value+" | "+e.type+" | "+e.severity
+  +" | "+e.source+" | "+new Date(e.addedAt).toISOString()+" | "+blExpiryLabel(e)
+  +(e.reason?" | "+e.reason:"")));
+ if(active.length>100)lines.push("…and "+(active.length-100)+" more (full list attached/exported separately).");
+ lines.push("","Actions taken:",
+  "- Indicators blocked at firewall/WAF with expiry and rollback prepared.",
+  "- Logs preserved for investigation. [Add: accounts checked, patches applied.]",
+  "","Impact: [none observed / describe]. Customer data affected: [no / describe].",
+  "","Note: feed-sourced indicators (e.g. abuse.ch Feodo Tracker botnet C2)",
+  "are public IOCs and were verified before blocking. Ransomware victim",
+  "claims from leak sites are unverified and are not asserted as breaches.",
+  "","Regards,","[Name, designation, organisation]");
+ return lines.join("\n");}
+function exportBlockRules(mode){
+ if(!guard("Analyst","export firewall rules"))return false;
+ if(!S.ui.blAuth){
+  toast("⛔ Tick the authorisation checkbox first — rules are only for a server you own or are authorised to administer.","crit");
+  audit("Denied: firewall rule export without authorisation checkbox");render(true);return false;}
+ const gen=generateBlockRules(S.ui.blFormat,S.ui.blTarget);
+ if(mode==="download"){download(gen.filename,gen.text,"text/plain");}
+ else{
+  const done=()=>toast("📋 "+BL_FORMATS[gen.format].label+" rules copied ("+gen.included.length+" entries)","ok");
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+   navigator.clipboard.writeText(gen.text).then(done).catch(()=>toast("⛔ Clipboard blocked by browser — use Download instead","crit"));
+  else toast("⛔ Clipboard unavailable — use Download instead","crit");}
+ audit("Exported firewall rules ("+gen.format+", "+gen.included.length+" included, "
+  +gen.excluded.length+" excluded) for target profile \""+gen.target+"\" via "+mode);
+ if(mode==="download")toast("⬇ "+gen.filename+" downloaded ("+gen.included.length+" entries, rollback included)","ok");
+ return true;}
+function pageBlocklist(){
+ const u=S.ui;
+ (S.blockIndicators||[]).forEach(e=>blSyncLogin(e)); // expired/disabled unsync from Login Guard
+ const entries=S.blockIndicators||[];
+ const active=entries.filter(e=>e.enabled&&!blExpired(e));
+ const expired=entries.filter(e=>blExpired(e));
+ const conflicts=entries.filter(e=>blAllowConflict(e));
+ const gen=generateBlockRules(u.blFormat,u.blTarget);
+ const c2=(LIVE.data&&Array.isArray(LIVE.data.c2_indicators))?LIVE.data.c2_indicators:[];
+ const sevPill=s=>'<span class="pill '+(s==="Critical"||s==="High"?"r":s==="Medium"?"a":"n")+'">'+esc(s)+'</span>';
+ const expiryOptions=sel=>Object.keys(BL_EXPIRY).map(k=>'<option value="'+k+'"'
+  +(k===sel?" selected":"")+'>'+(k==="permanent"?"Permanent":"Block for "+k)+'</option>').join("");
+ const sevOptions=sel=>BL_SEVERITY.map(k=>'<option'+(k===sel?" selected":"")+'>'+k+'</option>').join("");
+ let list=entries.filter(e=>{
+  if(u.blFilter==="Active"&&!(e.enabled&&!blExpired(e)))return false;
+  if(u.blFilter==="Expired"&&!blExpired(e))return false;
+  if(u.blFilter==="Disabled"&&e.enabled)return false;
+  if(u.blFilter==="Private/reserved"&&!e.private)return false;
+  if(u.blFilter==="Conflicts"&&!blAllowConflict(e))return false;
+  if(u.blQ&&!(e.value+" "+e.source+" "+e.reason+" "+e.type).toLowerCase().includes(u.blQ.toLowerCase()))return false;
+  return true;});
+ return head("BLOCKLIST / FIREWALL",
+  "Build a vetted attacker blocklist and generate firewall/WAF rules for a server YOU own or are authorised to administer. AEGIS never connects to, scans, or changes any real bank — or any third-party — server; you review and apply the rules yourself.")
+ +'<section class="panel" style="border-color:rgba(255,179,0,.55);margin-bottom:16px"><h2>'
+ +icon("alert")+' Authorisation boundary — read first</h2>'
+ +'<p class="muted">There is no “pick a bank and block attackers on its server” feature, by design: only a bank’s own SOC/team can change its infrastructure. '
+ +'This tool is for your own server, a lab, or a bank SOC applying rules on its own systems. '
+ +'Blocking the wrong address can lock out customers (shared hosting, CGNAT, recycled IPs) — verify every indicator, test in staging, keep console access, and use the rollback commands included in every export.</p>'
+ +'<div class="row"><span class="pill c">'+entries.length+' indicators</span>'
+ +'<span class="pill g">'+active.length+' active</span>'
+ +'<span class="pill a">'+expired.length+' expired</span>'
+ +'<span class="pill '+(conflicts.length?"r":"n")+'">'+conflicts.length+' allowlist conflicts</span>'
+ +'<span class="dim small">IP entries sync into the Login Guard block list; never-block entries sync into its allow list.</span></div></section>'
+ +'<div class="grid g2" style="align-items:start">'
+ // Intake
+ +'<section class="panel"><h2>'+icon("zap")+' Add indicators</h2>'
+ +'<label>IP, CIDR or domain<input type="text" id="blValue" placeholder="e.g. 203.0.113.9 · 198.51.100.0/24 · evil.example.com" style="width:100%"></label>'
+ +'<label style="margin-top:10px">Reason / evidence<input type="text" id="blReason" placeholder="e.g. 400 failed logins in 10 min (auth.log)" style="width:100%"></label>'
+ +'<div class="grid g2" style="gap:10px;margin-top:10px">'
+ +'<div><label>Severity<select id="blSeverity" style="width:100%">'+sevOptions("High")+'</select></label></div>'
+ +'<div><label>Expiry<select id="blExpiry" style="width:100%">'+expiryOptions("7d")+'</select></label></div></div>'
+ +'<button class="btn primary" data-act="bl-add" style="width:100%;margin-top:12px">Add to blocklist</button>'
+ +'<h3 style="margin-top:20px">Paste logs / text / CSV — auto-extract</h3>'
+ +'<textarea id="blPaste" placeholder="Paste auth.log lines, a CSV, or any text containing IPs/CIDRs/domains…" aria-label="Paste text to extract indicators"></textarea>'
+ +'<div class="grid g2" style="gap:10px;margin-top:10px">'
+ +'<div><label>Severity<select id="blPasteSeverity" style="width:100%">'+sevOptions("Medium")+'</select></label></div>'
+ +'<div><label>Expiry<select id="blPasteExpiry" style="width:100%">'+expiryOptions("24h")+'</select></label></div></div>'
+ +'<label style="margin-top:10px">Reason for extracted indicators<input type="text" id="blPasteReason" placeholder="e.g. Extracted from auth.log 26 Dec" style="width:100%"></label>'
+ +'<div class="row" style="margin-top:12px"><button class="btn" data-act="bl-extract">Extract &amp; preview</button>'
+ +'<label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Import .txt/.csv<input type="file" id="blFile" accept=".txt,.csv" aria-label="Import indicator file" style="display:none"></label>'
+ +(u.blPreview?'<button class="btn primary" data-act="bl-add-extracted">Add all '+u.blPreview.found.length+' extracted</button>':"")
+ +'</div>'
+ +(u.blPreview?'<div class="hl-box" style="margin-top:12px">Found <b>'+u.blPreview.found.length+'</b> valid indicator(s): '
+   +esc(u.blPreview.found.slice(0,40).map(f=>f.value).join(", "))
+   +(u.blPreview.found.length>40?" …":"")
+   +(u.blPreview.invalid.length?'<br><span style="color:var(--amber)">Invalid candidates skipped: '
+     +esc(u.blPreview.invalid.slice(0,20).join(", "))+"</span>":"")
+   +'</div>':"")
+ +(u.blMsg?'<p class="muted small" style="margin-top:10px">'+esc(u.blMsg)+'</p>':"")
+ +'<h3 style="margin-top:20px">Live botnet C2 indicators (hourly feed)</h3>'
+ +'<p class="muted small">abuse.ch Feodo Tracker public IOCs from the hourly feed: <b>'+c2.length+'</b> indicator(s)'
+ +(c2.length?" ("+c2.filter(i=>i.status==="online").length+" online)":" — refresh the live layer on Command Center if this is 0")
+ +'. ⚠️ Verify before blocking: C2 IPs are often on shared cloud hosting and get recycled — a stale IP may now belong to someone innocent.</p>'
+ +'<button class="btn danger" data-act="bl-load-c2" '+(c2.length?"":"disabled")+'>Load '+c2.length+' C2 indicators (7-day block)</button>'
+ +'</section>'
+ // Tester + allowlist
+ +'<div>'
+ +'<section class="panel"><h2>'+icon("search")+' Block tester (local simulation)</h2>'
+ +'<p class="muted small">Check what this blocklist would do with a source IP/domain. Purely local — nothing is contacted.</p>'
+ +'<div class="row"><input type="text" id="blTestInput" placeholder="Source IP or domain to test" style="flex:1;min-width:180px">'
+ +'<button class="btn primary" data-act="bl-test">Test</button></div>'
+ +(u.blTestResult?'<div class="hl-box" style="margin-top:12px"><span class="pill '
+   +(u.blTestResult.verdict==="BLOCKED"?"r":u.blTestResult.verdict==="ALLOWED"?"g":"n")+'">'
+   +esc(u.blTestResult.verdict)+'</span> '+esc(u.blTestResult.detail)+'</div>':"")
+ +'</section>'
+ +'<section class="panel" style="margin-top:16px"><h2>'+icon("check")+' Never-block allowlist</h2>'
+ +'<p class="muted small">Your office/VPN/monitoring addresses. Allowlisted indicators are always excluded from generated rules and shown as conflicts.</p>'
+ +((S.neverBlock||[]).length?S.neverBlock.map((a,i)=>'<div class="li"><span class="pill g">NEVER BLOCK</span><div class="grow"><b class="mono">'
+   +esc(a.value)+'</b><div class="muted small">'+esc(a.note||"")+'</div></div>'
+   +'<button class="btn sm ghost" data-act="bl-allow-remove" data-id="'+i+'">Remove</button></div>').join("")
+   :'<p class="muted small">Allowlist is empty — add your own admin/VPN IP before applying any rules.</p>')
+ +'<div class="row" style="margin-top:12px"><input type="text" id="blAllowInput" placeholder="IP, CIDR or domain to never block" style="flex:1;min-width:180px">'
+ +'<button class="btn sm primary" data-act="bl-allow-add">Add</button></div></section>'
+ +'</div></div>'
+ // Table
+ +'<section class="panel" style="margin-top:16px"><h2>'+icon("file")+' Blocklist ('+list.length+' shown)</h2>'
+ +'<div class="row"><input type="search" id="blQ" placeholder="Search indicator, source, reason…" value="'+esc(u.blQ)+'" style="flex:1;min-width:200px" aria-label="Search blocklist">'
+ +'<select data-change="bl-filter" aria-label="Filter blocklist">'
+ +["All","Active","Expired","Disabled","Private/reserved","Conflicts"].map(f=>'<option'+(u.blFilter===f?" selected":"")+'>'+f+'</option>').join("")
+ +'</select>'
+ +'<button class="btn sm ghost" data-act="bl-clear-expired">Clear expired ('+expired.length+')</button></div>'
+ +(list.length?list.slice(0,200).map(e=>{
+   const conflict=blAllowConflict(e);
+   return '<div class="li"><span class="pill '+(blExpired(e)?"n":e.enabled?"r":"a")+'">'
+    +(blExpired(e)?"EXPIRED":e.enabled?"ACTIVE":"DISABLED")+'</span>'
+    +'<div class="grow"><b class="mono">'+esc(e.value)+'</b> <span class="pill c">'+esc(e.type)+'</span> '+sevPill(e.severity)
+    +(e.private?'<span class="pill a">⚠️ PRIVATE/RESERVED</span>':"")
+    +(conflict?'<span class="pill r">CONFLICT: allowlisted</span>':"")
+    +'<div class="muted small">'+esc(e.source)+(e.reason?" · "+esc(e.reason):"")+'</div>'
+    +'<div class="dim small mono">added '+dateFmt(e.addedAt)+' · '+esc(blExpiryLabel(e))
+    +(e.private?" · "+esc(e.flagReason)+(e.overridePrivate?" · override ON (included)":" · excluded from rules unless overridden"):"")
+    +'</div></div>'
+    +'<button class="switch '+(e.enabled?"on":"")+'" data-act="bl-toggle" data-id="'+e.id+'" role="switch" aria-checked="'+e.enabled+'" aria-label="Enable '+esc(e.value)+'"></button>'
+    +(e.private?'<button class="btn sm ghost" data-act="bl-override" data-id="'+e.id+'">'+(e.overridePrivate?"Remove override":"Override: include")+'</button>':"")
+    +'<button class="btn sm danger" data-act="bl-delete" data-id="'+e.id+'">Delete</button></div>';}).join("")
+   + (list.length>200?'<p class="dim small">Showing first 200 of '+list.length+' — search/filter to narrow.</p>':"")
+  :'<p class="muted" style="margin-top:12px">No indicators match. Add one manually, paste logs, or load the live C2 indicators above.</p>')
+ +'</section>'
+ // Rule generator
+ +'<section class="panel" style="margin-top:16px"><h2>'+icon("sliders")+' Firewall / WAF rule generator</h2>'
+ +'<div class="grid g2" style="gap:10px">'
+ +'<div><label>Target profile name (your server)<input type="text" id="blTarget" value="'+esc(u.blTarget)+'" placeholder="e.g. My server" style="width:100%"></label></div>'
+ +'<div><label>Format<select data-change="bl-format" style="width:100%">'
+ +Object.entries(BL_FORMATS).map(([k,v])=>'<option value="'+k+'"'+(u.blFormat===k?" selected":"")+'>'+esc(v.label)+'</option>').join("")
+ +'</select></label></div></div>'
+ +'<p class="muted small" style="margin-top:10px"><b style="color:var(--green)">'+gen.included.length+' included</b> · <b style="color:var(--amber)">'+gen.excluded.length+' excluded</b>'
+ +(gen.excluded.length?" — "+esc(gen.excluded.slice(0,12).map(x=>x.value+" ("+x.reason+")").join("; "))
+   +(gen.excluded.length>12?" …":""):"")
+ +'. Rollback commands are included in every export.</p>'
+ +'<label class="check-item" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer">'
+ +'<input type="checkbox" data-change="bl-auth" '+(u.blAuth?"checked":"")+' style="width:20px;height:20px;accent-color:var(--green);flex:none">'
+ +'<span>I own or am authorised to administer the target server, and I will review these rules before applying them.</span></label>'
+ +'<div class="row" style="margin-top:12px">'
+ +'<button class="btn primary" data-act="bl-copy-rules">📋 Copy rules</button>'
+ +'<button class="btn" data-act="bl-download-rules">'+icon("download",15)+' Download '+esc(gen.filename)+'</button>'
+ +'<span class="dim small">'+(u.blAuth?"Authorisation confirmed for this session.":"Copy/download unlock after ticking the authorisation checkbox.")+'</span></div>'
+ +'<pre class="hl-box mono" style="margin-top:12px;max-height:420px;overflow:auto;font-size:12.5px">'+esc(gen.text)+'</pre>'
+ +'</section>'
+ // India reporting
+ +'<section class="panel" style="margin-top:16px"><h2>'+icon("mail")+' Report it in India (no auto-send)</h2>'
+ +'<div class="grid g2" style="align-items:start"><div>'
+ +'<ul style="color:var(--muted);line-height:1.7;margin:0;padding-left:20px">'
+ +'<li><b>CERT-In</b> (Indian Computer Emergency Response Team): report incidents to <b class="mono">incident@cert-in.org.in</b>, toll-free <b>1800-11-4949</b>. CERT-In directions require in-scope organisations to report specified incidents within <b>6 hours</b> of noticing them.</li>'
+ +'<li><b>Cyber fraud / money lost:</b> dial <b>1930</b> immediately and report at <b>cybercrime.gov.in</b> (National Cyber Crime Reporting Portal).</li>'
+ +'<li><b>Banks:</b> incidents go through the bank’s own SOC / CSIRT-Fin and RBI reporting channels — customers should report fraud to their bank and 1930, not try to block bank servers themselves.</li>'
+ +'<li>Preserve logs with timestamps (IST + UTC), indicator sources, and actions taken before blocking.</li></ul></div>'
+ +'<div><button class="btn primary" data-act="bl-report-draft">Generate incident report draft</button>'
+ +(u.blReportDraft?'<textarea readonly style="margin-top:12px;min-height:260px" aria-label="Incident report draft">'+esc(u.blReportDraft)+'</textarea>'
+   +'<button class="btn sm" data-act="bl-copy-draft" style="margin-top:10px">📋 Copy draft</button>'
+   +'<p class="dim small">Draft only — AEGIS never sends email. Review, fill the [brackets], and send from your official address.</p>':"")
+ +'</div></div></section>';
+}
+
 const PAGE_FN={command:pageCommand,fraud:pageFraud,login:pageLogin,phishing:pagePhishing,logs:pageLogs,
  simulator:pageSimulator,incidents:pageIncidents,customers:pageCustomers,rules:pageRules,reports:pageReports,
- academy:pageAcademy,settings:pageSettings};
+ academy:pageAcademy,blocklist:pageBlocklist,settings:pageSettings};
 
 /* ---------- 17. Shell: sidebar, topbar, render ---------- */
 function renderSide(){
@@ -1575,6 +2215,8 @@ function openPalette(){
   {label:"Run fraud-wave simulation",icon:"zap",run:()=>{go("simulator");runScenario("fraud-wave");}},
   {label:"Run login-attack simulation",icon:"lock",run:()=>{go("simulator");runScenario("login-attack");}},
   {label:"Export transactions CSV",icon:"download",run:exportFraudCSV},
+  {label:"Generate firewall blocklist rules",icon:"wall",run:()=>go("blocklist")},
+  {label:"Lock workspace (PIN)",icon:"lock",run:()=>lockApp()},
   {label:"Export report JSON",icon:"download",run:exportReportJSON},
   {label:"Toggle sound effects",icon:"activity",run:()=>{S.sound=!S.sound;toast(S.sound?"🔊 Sound on":"🔇 Sound off");render(true);}},
   {label:"Restore ULB dataset",icon:"alert",run:resetData}];
@@ -1624,13 +2266,15 @@ function normaliseRows(rawRows){
  if(!rawRows.length)return[];
  const aliasOf={};Object.entries(HEADER_ALIASES).forEach(([k,list])=>list.forEach(a=>{if(!aliasOf[a])aliasOf[a]=k;}));
  return rawRows.map(r=>{const o={};Object.entries(r).forEach(([k,v])=>{
+  if(["__proto__","constructor","prototype"].includes(String(k).trim()))return;
   const key=aliasOf[String(k).trim().toLowerCase().replace(/[\s-]+/g,"_")]||String(k).trim().toLowerCase();
+  if(["__proto__","constructor","prototype"].includes(key))return;
   if(o[key]===undefined)o[key]=typeof v==="string"?v.trim():v;});return o;});
 }
 function parseImportText(text,filename){
  const name=String(filename||"").toLowerCase();
  if(name.endsWith(".json")||/^\s*[[{]/.test(text)){
-  const data=JSON.parse(text);
+  const data=sanitizeDeep(JSON.parse(text));
   const arr=Array.isArray(data)?data:(data.transactions||data.logins||data.events||data.rows||data.data);
   if(!Array.isArray(arr))throw new Error("JSON must be an array of rows (or {transactions:[…]} / {logins:[…]})");
   return normaliseRows(arr);
@@ -1826,6 +2470,132 @@ function clearMyData(){
  initState(keep);S.page="settings";audit("Cleared all local data — empty workspace");saveState();render();
  toast("🧹 Workspace emptied. Import your data or restore the ULB dataset.","ok");
 }
+
+
+/* ---------- 19b. Workspace security: PIN lock + encrypted backup ----------
+   PIN: optional local lock. Stored ONLY as a salted PBKDF2-HMAC-SHA256
+   hash (WebCrypto) in a separate localStorage key — never plaintext,
+   never inside workspace backups. Honest limit: a PIN lock does NOT
+   encrypt localStorage; anyone with the browser profile can read the
+   stored data. The encrypted backup below is the real protection for
+   exported data. Forgot PIN = clear workspace (no backdoor). */
+const PIN_KEY="aegis-pin-v1";
+const b64encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const b64decode=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0));
+function pinRecord(){try{const r=JSON.parse(localStorage.getItem(PIN_KEY)||"null");
+ return r&&r.salt&&r.hash?r:null;}catch(e){return null;}}
+async function deriveKeyMaterial(secret,saltB64,iterations,bits){
+ const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),
+  "PBKDF2",false,["deriveBits","deriveKey"]);
+ return {base,salt:b64decode(saltB64),iterations,bits};}
+async function pinHash(pin,saltB64,iterations){
+ const {base,salt}=await deriveKeyMaterial(pin,saltB64,iterations);
+ const bits=await crypto.subtle.deriveBits(
+  {name:"PBKDF2",salt,iterations,hash:"SHA-256"},base,256);
+ return b64encode(bits);}
+async function setPin(pin){
+ if(!/^\d{4,8}$/.test(pin))throw new Error("PIN must be 4–8 digits");
+ const salt=b64encode(crypto.getRandomValues(new Uint8Array(16)));
+ const iterations=150000;
+ const hash=await pinHash(pin,salt,iterations);
+ localStorage.setItem(PIN_KEY,JSON.stringify(
+  {v:1,kdf:"PBKDF2-HMAC-SHA256",iterations,salt,hash,createdAt:Date.now()}));
+ audit("Workspace PIN lock enabled (salted PBKDF2-SHA256 hash stored; PIN itself never stored)");}
+async function verifyPin(pin){
+ const rec=pinRecord();if(!rec)return false;
+ const hash=await pinHash(String(pin||""),rec.salt,rec.iterations||150000);
+ let diff=hash.length^rec.hash.length;
+ for(let i=0;i<Math.min(hash.length,rec.hash.length);i++)
+  diff|=hash.charCodeAt(i)^rec.hash.charCodeAt(i);
+ return diff===0;}
+let pinAttempts=0,pinIdleTimer=null;
+function pinArmIdle(){
+ clearTimeout(pinIdleTimer);
+ if(!pinRecord())return;
+ pinIdleTimer=setTimeout(()=>{if(pinRecord())lockApp("auto-locked after 10 minutes idle");},
+  10*60*1000);}
+function lockApp(reason){
+ if(!pinRecord()){toast("🔓 No PIN set — set one in Settings & Roles first");return;}
+ const el=$("#lockScreen");if(!el)return;
+ el.classList.add("open");$("#lockMsg").textContent=reason||"";
+ const input=$("#lockPin");input.value="";setTimeout(()=>input.focus(),50);
+ audit("Workspace locked"+(reason?" ("+reason+")":""));}
+function unlockApp(){
+ const el=$("#lockScreen");if(el)el.classList.remove("open");
+ pinAttempts=0;pinArmIdle();}
+async function tryUnlock(){
+ const input=$("#lockPin"),btn=$("#lockUnlock"),msg=$("#lockMsg");
+ btn.disabled=true;
+ const ok=await verifyPin(input.value).catch(()=>false);
+ if(ok){unlockApp();audit("Workspace unlocked with PIN");
+  toast("🔓 Workspace unlocked","ok");btn.disabled=false;render(true);return;}
+ pinAttempts++;
+ const el=$("#lockScreen");el.classList.remove("shake");void el.offsetWidth;
+ el.classList.add("shake");
+ msg.textContent="Wrong PIN (attempt "+pinAttempts+"). Try again.";
+ input.value="";input.focus();
+ audit("Failed PIN unlock attempt #"+pinAttempts);
+ setTimeout(()=>{btn.disabled=false;},Math.min(1500*pinAttempts,8000));}
+function pinInit(){
+ const unlockBtn=$("#lockUnlock"),forgotBtn=$("#lockForgot"),input=$("#lockPin");
+ if(unlockBtn)unlockBtn.onclick=tryUnlock;
+ if(input)input.addEventListener("keydown",e=>{if(e.key==="Enter")tryUnlock();});
+ if(forgotBtn)forgotBtn.onclick=()=>{
+  if(!confirm("Forgot PIN has NO backdoor. This clears ALL local AEGIS workspace data "
+   +"(imports, blocklist, incidents, audit) and removes the PIN. Continue?"))return;
+  try{localStorage.removeItem(STORE_KEY);localStorage.removeItem(PIN_KEY);}catch(e){}
+  initState({mode:"empty"});S.page="settings";unlockApp();
+  audit("Workspace cleared via Forgot PIN (data wiped, PIN removed)");
+  saveState();render();
+  toast("🧹 Workspace cleared and PIN removed — import a backup or restore the ULB dataset","ok");};
+ ["click","keydown","touchstart"].forEach(ev=>
+  document.addEventListener(ev,()=>pinArmIdle(),{passive:true}));
+ if(pinRecord())lockApp("PIN lock is on for this browser");
+ pinArmIdle();}
+/* Encrypted backup: AES-GCM-256 + PBKDF2-HMAC-SHA256 (210k iterations).
+   Passphrase is never stored. Plain backup remains available with a
+   warning — it contains your workspace in readable JSON. */
+async function encryptBackup(passphrase){
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const iterations=210000;
+ const base=await crypto.subtle.importKey("raw",
+  new TextEncoder().encode(passphrase),"PBKDF2",false,["deriveKey"]);
+ const key=await crypto.subtle.deriveKey(
+  {name:"PBKDF2",salt,iterations,hash:"SHA-256"},base,
+  {name:"AES-GCM",length:256},false,["encrypt"]);
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,
+  new TextEncoder().encode(JSON.stringify(serializeState())));
+ return {app:"AEGIS",kind:"encrypted-backup",version:1,
+  note:"AES-GCM-256 encrypted AEGIS workspace backup. Import in Settings and enter the passphrase. The passphrase is not stored anywhere — if you lose it, this file cannot be recovered.",
+  kdf:"PBKDF2-HMAC-SHA256",iterations,salt:b64encode(salt),iv:b64encode(iv),
+  ciphertext:b64encode(cipher)};}
+async function decryptBackup(file,passphrase){
+ const base=await crypto.subtle.importKey("raw",
+  new TextEncoder().encode(passphrase),"PBKDF2",false,["deriveKey"]);
+ const key=await crypto.subtle.deriveKey(
+  {name:"PBKDF2",salt:b64decode(file.salt),
+   iterations:file.iterations||210000,hash:"SHA-256"},base,
+  {name:"AES-GCM",length:256},false,["decrypt"]);
+ const plain=await crypto.subtle.decrypt(
+  {name:"AES-GCM",iv:b64decode(file.iv)},key,b64decode(file.ciphertext));
+ return sanitizeDeep(JSON.parse(new TextDecoder().decode(plain)));}
+let pendingEncryptedBackup=null;
+function encryptedExportForm(){
+ openModal('<h2 class="orb" style="color:var(--cyan);margin-bottom:10px">ENCRYPTED BACKUP</h2>'
+ +'<p class="muted small">AES-GCM-256 with a passphrase-derived key (PBKDF2-HMAC-SHA256, 210,000 iterations). '
+ +'The passphrase is never stored — lose it and the backup is unrecoverable. Use a long passphrase, not your PIN.</p>'
+ +'<label>Passphrase (min 8 characters)<input type="password" id="encPass1" autocomplete="new-password" style="width:100%"></label>'
+ +'<label style="margin-top:10px">Repeat passphrase<input type="password" id="encPass2" autocomplete="new-password" style="width:100%"></label>'
+ +'<div class="row" style="margin-top:16px"><button class="btn primary" data-act="backup-export-enc-go" style="flex:1">Encrypt &amp; download</button>'
+ +'<button class="btn ghost" data-act="modal-close">Cancel</button></div>');}
+function encryptedImportForm(){
+ openModal('<h2 class="orb" style="color:var(--cyan);margin-bottom:10px">ENCRYPTED BACKUP DETECTED</h2>'
+ +'<p class="muted small">Enter the passphrase used when this backup was exported. '
+ +'A wrong passphrase fails cleanly and changes nothing.</p>'
+ +'<label>Passphrase<input type="password" id="encPassIn" autocomplete="current-password" style="width:100%"></label>'
+ +'<div class="row" style="margin-top:16px"><button class="btn primary" data-act="backup-import-enc-go" style="flex:1">Decrypt backup</button>'
+ +'<button class="btn ghost" data-act="modal-close">Cancel</button></div>');}
 
 /* ---------- 20. Actions (event delegation) ---------- */
 document.addEventListener("click",e=>{
@@ -2033,6 +2803,157 @@ document.addEventListener("click",e=>{
   case "phish-clear-history":S.phishHistory=[];audit("Cleared phishing check history");toast("🧹 Phishing history cleared","ok");render(true);break;
   case "log-history-open":{const h=(S.logHistory||[])[+id];
     if(h){S.logResult=h.result;S.logName=h.name;S.ui.logFilter="All";render(true);}break;}
+  /* blocklist / firewall */
+  case "bl-add":{if(!guard("Analyst","edit the blocklist"))break;
+    const v=$("#blValue").value.trim();if(!v){toast("Enter an IP, CIDR or domain","crit");break;}
+    const res=addBlockIndicators([{value:v,reason:$("#blReason").value,
+      severity:$("#blSeverity").value}],{source:"Manual",expiry:$("#blExpiry").value});
+    if(res.invalid.length){S.ui.blMsg="Rejected: "+res.invalid.join("; ");
+     toast("⛔ "+esc(res.invalid[0]),"crit");}
+    else{S.ui.blMsg="Added "+res.added+", merged "+res.merged
+      +(res.private?" · ⚠️ private/reserved — excluded from rules unless overridden":"")
+      +(res.conflicts?" · ⚠️ allowlist conflict":"")+".";
+     audit("Blocklist add: "+v+" ("+$("#blExpiry").value+")");
+     toast("⛔ "+esc(v)+" on the blocklist","ok");}
+    render(true);break;}
+  case "bl-extract":{if(!guard("Analyst","extract indicators"))break;
+    const text=$("#blPaste").value;
+    if(!text.trim()){toast("Paste some log text first","crit");break;}
+    S.ui.blPreview=BlocklistEngine.extract(text);
+    S.ui.blMsg="Preview: "+S.ui.blPreview.found.length+" valid, "
+     +S.ui.blPreview.invalid.length+" invalid candidate(s). Review, then Add all.";
+    audit("Extracted "+S.ui.blPreview.found.length+" indicator(s) from pasted text (preview)");
+    render(true);break;}
+  case "bl-add-extracted":{if(!guard("Analyst","edit the blocklist"))break;
+    if(!S.ui.blPreview||!S.ui.blPreview.found.length){toast("Nothing extracted yet","crit");break;}
+    const res=addBlockIndicators(S.ui.blPreview.found.map(f=>f.value),
+     {source:"Pasted text / log extract",reason:$("#blPasteReason").value,
+      severity:$("#blPasteSeverity").value,expiry:$("#blPasteExpiry").value});
+    S.ui.blMsg="Extracted import: added "+res.added+", merged "+res.merged
+     +", private/reserved "+res.private+", conflicts "+res.conflicts+".";
+    S.ui.blPreview=null;
+    audit("Blocklist bulk add from extract: "+res.added+" added, "+res.merged+" merged");
+    toast("⛔ "+res.added+" indicator(s) added to blocklist","ok");render(true);break;}
+  case "bl-load-c2":{if(!guard("Analyst","load C2 indicators"))break;
+    const c2=(LIVE.data&&Array.isArray(LIVE.data.c2_indicators))?LIVE.data.c2_indicators:[];
+    if(!c2.length){toast("No C2 indicators in the current live feed — refresh on Command Center","crit");break;}
+    const res=addBlockIndicators(c2.map(i=>({value:i.ip,
+      source:"abuse.ch Feodo Tracker",
+      reason:cleanText((i.malware||"botnet")+" C2 · "+(i.country||"??")+" · port "
+       +(i.port||"?")+" · "+(i.status||"unknown")+" · last online "+(i.last_online||"unknown")
+       +" — verify before blocking (shared hosting / recycled IP)",200),
+      severity:i.status==="online"?"High":"Medium"})),{expiry:"7d"});
+    S.ui.blMsg="Feodo C2 load: added "+res.added+", merged "+res.merged
+     +", invalid "+res.invalid.length+". Verify before applying rules.";
+    audit("Loaded "+c2.length+" Feodo C2 indicator(s): "+res.added+" added, "+res.merged+" merged");
+    toast("⛔ "+res.added+" C2 indicator(s) added — verify before blocking","ok");
+    render(true);break;}
+  case "bl-toggle":{if(!guard("Analyst","edit the blocklist"))break;
+    const e=S.blockIndicators.find(x=>x.id===id);if(!e)break;
+    e.enabled=!e.enabled;blSyncLogin(e);markUserData();
+    audit((e.enabled?"Enabled":"Disabled")+" blocklist entry "+e.value);render(true);break;}
+  case "bl-override":{if(!guard("Analyst","override private-range exclusion"))break;
+    const e=S.blockIndicators.find(x=>x.id===id);if(!e)break;
+    e.overridePrivate=!e.overridePrivate;markUserData();
+    audit((e.overridePrivate?"Private-range override ON (will be included in rules): "
+     :"Private-range override removed: ")+e.value+" ("+e.flagReason+")");
+    toast(e.overridePrivate?"⚠️ "+esc(e.value)+" will now be INCLUDED in generated rules"
+     :"Override removed for "+esc(e.value),e.overridePrivate?"crit":"ok");
+    render(true);break;}
+  case "bl-delete":{if(!guard("Analyst","edit the blocklist"))break;
+    const e=S.blockIndicators.find(x=>x.id===id);if(!e)break;
+    S.blockIndicators=S.blockIndicators.filter(x=>x.id!==id);
+    S.blockList=S.blockList.filter(b=>!(String(b.value).toLowerCase()===e.value.toLowerCase()
+     &&String(b.note||"").startsWith("Blocklist module")));
+    markUserData();audit("Removed blocklist entry "+e.value);
+    toast("🗑️ "+esc(e.value)+" removed from blocklist","ok");render(true);break;}
+  case "bl-clear-expired":{if(!guard("Analyst","edit the blocklist"))break;
+    const before=S.blockIndicators.length;
+    const removed=S.blockIndicators.filter(e=>blExpired(e));
+    S.blockIndicators=S.blockIndicators.filter(e=>!blExpired(e));
+    removed.forEach(e=>{S.blockList=S.blockList.filter(b=>
+     !(String(b.value).toLowerCase()===e.value.toLowerCase()
+       &&String(b.note||"").startsWith("Blocklist module")));});
+    markUserData();audit("Cleared "+removed.length+" expired blocklist entr"
+     +(removed.length===1?"y":"ies"));
+    toast("🧹 Cleared "+removed.length+" expired entr"+(removed.length===1?"y":"ies")
+     +" ("+(before-removed.length)+" remain)","ok");render(true);break;}
+  case "bl-allow-add":{if(!guard("Analyst","edit the never-block allowlist"))break;
+    const v=$("#blAllowInput").value.trim();const parsed=BlocklistEngine.parse(v);
+    if(parsed.error){toast("⛔ "+esc(parsed.error),"crit");break;}
+    if(!S.neverBlock.some(a=>a.value.toLowerCase()===parsed.value.toLowerCase())){
+     S.neverBlock.push({value:parsed.value,note:"Never block — added by "+S.role});
+     if(parsed.type!=="Domain"&&!isListed(S.allowList,[parsed.value]))
+      S.allowList.push({value:parsed.value,note:"Never-block allowlist (Blocklist module)"});
+     S.blockIndicators.forEach(e=>blSyncLogin(e));}
+    markUserData();audit("Added "+parsed.value+" to never-block allowlist");
+    toast("✅ "+esc(parsed.value)+" will never be blocked","ok");render(true);break;}
+  case "bl-allow-remove":{if(!guard("Analyst","edit the never-block allowlist"))break;
+    const removed=S.neverBlock.splice(+id,1)[0];
+    if(removed)S.allowList=S.allowList.filter(a=>
+     !(String(a.value).toLowerCase()===removed.value.toLowerCase()
+       &&String(a.note||"").includes("Blocklist module")));
+    S.blockIndicators.forEach(e=>blSyncLogin(e));
+    markUserData();audit("Removed "+(removed?removed.value:"")+" from never-block allowlist");
+    render(true);break;}
+  case "bl-test":{const q=$("#blTestInput").value.trim();
+    if(!q){toast("Enter a source IP or domain to test","crit");break;}
+    S.ui.blTestResult=testBlock(q);
+    audit("Block tester: "+cleanText(q,80)+" → "+S.ui.blTestResult.verdict);
+    render(true);break;}
+  case "bl-copy-rules":exportBlockRules("copy");break;
+  case "bl-download-rules":exportBlockRules("download");break;
+  case "bl-report-draft":S.ui.blReportDraft=generateIncidentDraft();
+    audit("Generated CERT-In incident report draft (not sent)");render(true);break;
+  case "bl-copy-draft":{const text=S.ui.blReportDraft||generateIncidentDraft();
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+     navigator.clipboard.writeText(text)
+      .then(()=>toast("📋 Incident report draft copied — review before sending","ok"))
+      .catch(()=>toast("⛔ Clipboard blocked — select the draft text manually","crit"));
+    else toast("⛔ Clipboard unavailable — select the draft text manually","crit");
+    audit("Copied incident report draft");break;}
+  /* workspace security */
+  case "pin-set":{if(!guard("Admin","set the workspace PIN"))break;
+    const pin=$("#pinSetInput").value.trim();
+    setPin(pin).then(()=>{toast("🔒 PIN lock enabled — auto-locks after 10 min idle","ok");
+      pinArmIdle();render(true);})
+     .catch(err=>toast("⛔ "+esc(err.message),"crit"));break;}
+  case "pin-lock-now":lockApp();break;
+  case "pin-disable":{if(!guard("Admin","disable the workspace PIN"))break;
+    const pin=prompt("Enter current PIN to disable the lock:");
+    if(pin===null)break;
+    verifyPin(pin).then(ok=>{if(!ok){toast("⛔ Wrong PIN — lock stays on","crit");
+       audit("Failed PIN entry while trying to disable lock");return;}
+      try{localStorage.removeItem(PIN_KEY);}catch(e){}
+      audit("Workspace PIN lock disabled");toast("🔓 PIN lock disabled","ok");render(true);});
+    break;}
+  case "audit-verify":verifyAuditChain().then(r=>{
+    S.ui.auditVerify=r.ok?("✅ Chain OK — "+r.total+" entries verified"
+      +(r.legacy?" ("+r.legacy+" legacy entries migrated with genesis marker)":""))
+     :("⛔ Chain BROKEN at entry "+r.at+" of "+r.total+": "+r.reason);
+    toast(S.ui.auditVerify,r.ok?"ok":"crit");render(true);});break;
+  case "backup-export-enc":if(guard("Analyst","export encrypted backups"))encryptedExportForm();break;
+  case "backup-export-enc-go":{const p1=$("#encPass1").value,p2=$("#encPass2").value;
+    if(p1.length<8){toast("⛔ Passphrase must be at least 8 characters","crit");break;}
+    if(p1!==p2){toast("⛔ Passphrases do not match","crit");break;}
+    encryptBackup(p1).then(file=>{
+      download("aegis-workspace-backup-encrypted.json",JSON.stringify(file,null,2),"application/json");
+      audit("Exported AES-GCM encrypted workspace backup");
+      toast("🔐 Encrypted backup downloaded — keep the passphrase safe","ok");
+      closeModal();})
+     .catch(err=>toast("⛔ Encryption failed: "+esc(err.message),"crit"));break;}
+  case "backup-import-enc-go":{const pass=$("#encPassIn").value;
+    if(!pendingEncryptedBackup){closeModal();break;}
+    decryptBackup(pendingEncryptedBackup,pass).then(data=>{
+      if(!data||data.app!=="AEGIS"||data.version!==3||!Array.isArray(data.customers))
+       throw new Error("decrypted file is not an AEGIS v3 workspace backup");
+      pendingBackup=data;pendingEncryptedBackup=null;closeModal();
+      openConfirm("backup-import","",
+       "Decrypted successfully. Replace ALL current local AEGIS data with this backup ("
+       +data.customers.length+" customers, saved "+(data.savedAt||"unknown")+")?");})
+     .catch(()=>{toast("⛔ Wrong passphrase or corrupted backup — nothing was changed","crit");
+      audit("Failed encrypted-backup decrypt attempt (wrong passphrase/corrupt)");});
+    break;}
   /* settings */
   case "thresholds-save":{if(!guard("Admin","change thresholds"))break;
     const otp=+$("#otpRange").value,hold=+$("#holdRange").value;
@@ -2052,6 +2973,17 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{
  const el=e.target.closest("[data-change]");const file=e.target.closest("#logFile");
  const txFile=e.target.closest("#txFile"),loginFile=e.target.closest("#loginFile"),backupFile=e.target.closest("#backupFile");
+ const blFile=e.target.closest("#blFile");
+ if(blFile&&blFile.files&&blFile.files[0]){const f=blFile.files[0];
+  if(!guard("Analyst","import indicators")){blFile.value="";return;}
+  readImportFile(f,[".txt",".csv"],text=>{
+   S.ui.blPreview=BlocklistEngine.extract(text);
+   S.ui.blMsg="Imported "+f.name+": "+S.ui.blPreview.found.length
+    +" valid indicator(s) found, "+S.ui.blPreview.invalid.length
+    +" invalid candidate(s). Review the preview, then Add all.";
+   audit("Imported indicator file "+f.name+" ("+S.ui.blPreview.found.length+" found, preview)");
+   render(true);});
+  return;}
  if(txFile&&txFile.files&&txFile.files[0]){const f=txFile.files[0];
   if(!guard("Analyst","import transactions")){txFile.value="";return;}
   readImportFile(f,[".csv",".json"],text=>{try{
@@ -2076,7 +3008,9 @@ document.addEventListener("change",e=>{
  if(backupFile&&backupFile.files&&backupFile.files[0]){const f=backupFile.files[0];
   if(!guard("Admin","restore backups")){backupFile.value="";return;}
   readImportFile(f,[".json"],text=>{try{
-    const data=JSON.parse(text);
+    const data=sanitizeDeep(JSON.parse(text));
+    if(data&&data.app==="AEGIS"&&data.kind==="encrypted-backup"){
+     pendingEncryptedBackup=data;encryptedImportForm();return;}
     if(!data||data.app!=="AEGIS"||data.version!==3||!Array.isArray(data.customers)||!Array.isArray(data.transactions))
       throw new Error("not an AEGIS v3 workspace backup (v2 demo backups are not migrated)");
     pendingBackup=data;
@@ -2099,6 +3033,11 @@ document.addEventListener("change",e=>{
  if(kind==="theme"){S.theme=el.value;audit("Theme changed to "+el.value);render(true);}
  if(kind==="role"){S.role=el.value;audit("Switched role to "+el.value);toast("👤 Now acting as <b>"+el.value+"</b> (workspace role)");render(true);}
  if(kind==="fraud-speed"){S.ui.speed=+el.value;toast("⏩ Replay speed "+el.value+"×");}
+ if(kind==="bl-format"){S.ui.blFormat=el.value;render(true);}
+ if(kind==="bl-filter"){S.ui.blFilter=el.value;render(true);}
+ if(kind==="bl-auth"){S.ui.blAuth=el.checked;
+  audit(el.checked?"Authorisation checkbox ticked for firewall rule export"
+   :"Authorisation checkbox unticked");render(true);}
  if(kind==="fraud-channel"){S.ui.fraudChannel=el.value;render(true);}
  if(kind==="fraud-verdict"){S.ui.fraudVerdict=el.value;render(true);}
  if(kind==="inc-status"||kind==="inc-assignee"||kind==="inc-priority"){
@@ -2119,6 +3058,9 @@ document.addEventListener("input",e=>{
   const box=$("#txList");if(box)box.innerHTML=list.length?list.slice(0,30).map(txRow).join(""):'<p class="muted">No transactions match.</p>';}
  if(e.target.id==="custQ"){S.ui.custQ=e.target.value;const v=e.target.value,pos=e.target.selectionStart;
   render(true);const q=$("#custQ");if(q){q.focus();q.setSelectionRange(pos,pos);}}
+ if(e.target.id==="blQ"){S.ui.blQ=e.target.value;const pos=e.target.selectionStart;
+  render(true);const q=$("#blQ");if(q){q.focus();q.setSelectionRange(pos,pos);}}
+ if(e.target.id==="blTarget"){S.ui.blTarget=e.target.value;}
  if(e.target.id==="otpRange")$("#otpVal").textContent=e.target.value;
  if(e.target.id==="holdRange")$("#holdVal").textContent=e.target.value;
 });
@@ -2161,7 +3103,7 @@ function liveTick(){
 }
 
 /* ---------- 22. Boot ---------- */
-initState();const restored=loadState();if(restored)audit('Restored saved v3 workspace from this browser');render();liveInit();
+initState();const restored=loadState();if(restored)audit('Restored saved v3 workspace from this browser');render();liveInit();migrateAuditChain();pinInit();
 (function boot(){
  const lines=["> AEGIS core v3 — real anonymised ULB dataset + hourly live-attack layer","> Loading 4,000-row enriched sample (492 fraud = 12.3% vs 0.173% full data)… OK",
   "> Fraud engine + dataset rule ready (REPORT.md evaluated on 284,807 rows)","> Login guard ready (import login events — ULB data has none)",

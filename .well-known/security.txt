@@ -1,0 +1,6 @@
+Contact: https://github.com/itspsr/aegis-bank-cyber-defense/security/advisories/new
+Contact: https://github.com/itspsr/aegis-bank-cyber-defense/issues
+Expires: 2027-12-26T00:00:00.000Z
+Preferred-Languages: en, hi
+Canonical: https://itspsr.github.io/aegis-bank-cyber-defense/.well-known/security.txt
+Policy: https://github.com/itspsr/aegis-bank-cyber-defense/blob/main/SECURITY.md

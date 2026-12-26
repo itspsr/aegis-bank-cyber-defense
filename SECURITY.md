@@ -1,0 +1,59 @@
+# Security Policy
+
+## Supported version
+
+Only the latest `main` branch (and the live GitHub Pages deployment built
+from it) is supported. There are no maintained release branches.
+
+## Reporting a vulnerability
+
+Please report security issues in AEGIS itself via GitHub:
+
+- **Preferred:** [GitHub Security Advisories](https://github.com/itspsr/aegis-bank-cyber-defense/security/advisories/new)
+  (private disclosure)
+- Or open an [issue](https://github.com/itspsr/aegis-bank-cyber-defense/issues)
+  for non-sensitive bugs.
+
+Machine-readable contact details are in
+[`.well-known/security.txt`](.well-known/security.txt).
+Preferred languages: English, Hindi. There is no security email address —
+please do not send reports to any address claiming to be one.
+
+Please include: what you found, steps to reproduce, and the impact you
+believe it has. Do not include real banking credentials, customer PII, or
+data from any real bank in a report.
+
+## Scope — what AEGIS is and is not
+
+AEGIS is a **defensive, local-only** tool:
+
+- It runs entirely in your browser (single static file + one same-origin
+  JSON feed). Your imported/added data stays in `localStorage` and is
+  never uploaded.
+- It is **not connected to any real bank** and cannot block attackers on
+  any bank's server. The Blocklist / Firewall module only *generates*
+  rules for a server you own or are authorised to administer; you review
+  and apply them yourself.
+- It never scans, contacts, or attacks third-party systems, and pasted
+  links are analysed as text only (never opened).
+
+Out of scope: vulnerabilities in third-party data feeds (ransomware.live,
+abuse.ch, CISA), the ULB dataset itself, and reports asking AEGIS to act
+against a real bank's infrastructure — it cannot and will not.
+
+## Built-in protections (summary)
+
+- Strict Content-Security-Policy (`connect-src 'self'` — the page can
+  only fetch its own origin), `referrer: no-referrer`.
+- XSS escaping of all feed/imported/user strings; prototype-pollution
+  guard on JSON imports; CSV formula-injection escaping on exports;
+  control-character stripping before rendering/exporting rules.
+- Optional workspace PIN lock (salted PBKDF2-HMAC-SHA256 hash only).
+  Honest limit: the PIN does **not** encrypt `localStorage`.
+- Tamper-evident, SHA-256 hash-chained audit log with in-app verification.
+- Optional AES-GCM-256 encrypted workspace backup (PBKDF2-HMAC-SHA256
+  passphrase derivation; passphrase never stored).
+- Firewall rule export gated by an explicit authorisation checkbox;
+  rules are built only from strictly validated indicators, with
+  private/reserved ranges excluded unless explicitly overridden, a
+  never-block allowlist, expiry, and rollback commands in every export.

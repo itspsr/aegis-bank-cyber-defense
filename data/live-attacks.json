@@ -1,20 +1,20 @@
 {
- "generated_at": "2026-12-26T18:21:00+00:00",
- "note": "Claimed ransomware victims are unverified leak-site claims (ransomware.live), not confirmed breaches. C2 counts are online botnet command-and-control servers (abuse.ch Feodo Tracker). KEV = CISA Known Exploited Vulnerabilities.",
+ "generated_at": "2026-12-26T18:26:02+00:00",
+ "note": "Claimed ransomware victims are unverified leak-site claims (ransomware.live), not confirmed breaches. C2 counts are online botnet command-and-control servers (abuse.ch Feodo Tracker); c2_indicators lists their public IOC IPs for defensive blocklists — verify before blocking. KEV = CISA Known Exploited Vulnerabilities.",
  "sources": {
   "ransomware_live": {
    "ok": true,
-   "fetched_at": "2026-12-26T18:21:00+00:00",
+   "fetched_at": "2026-12-26T18:26:02+00:00",
    "count": 1083
   },
   "feodo_tracker": {
    "ok": true,
-   "fetched_at": "2026-12-26T18:21:00+00:00",
+   "fetched_at": "2026-12-26T18:26:02+00:00",
    "count": 5
   },
   "cisa_kev": {
    "ok": true,
-   "fetched_at": "2026-12-26T18:21:00+00:00",
+   "fetched_at": "2026-12-26T18:26:02+00:00",
    "count": 1867
   }
  },
@@ -891,5 +891,47 @@
  ],
  "c2_by_malware": {
   "QakBot": 1
- }
+ },
+ "c2_indicators": [
+  {
+   "ip": "50.16.16.211",
+   "port": 443,
+   "malware": "QakBot",
+   "country": "US",
+   "status": "online",
+   "last_online": "2026-03-12"
+  },
+  {
+   "ip": "162.243.103.246",
+   "port": 8080,
+   "malware": "Emotet",
+   "country": "US",
+   "status": "offline",
+   "last_online": "2026-03-07"
+  },
+  {
+   "ip": "27.133.154.218",
+   "port": 443,
+   "malware": "QakBot",
+   "country": "JP",
+   "status": "offline",
+   "last_online": "2026-03-05"
+  },
+  {
+   "ip": "34.204.119.63",
+   "port": 443,
+   "malware": "QakBot",
+   "country": "US",
+   "status": "offline",
+   "last_online": "2026-03-01"
+  },
+  {
+   "ip": "178.62.3.223",
+   "port": 443,
+   "malware": "QakBot",
+   "country": "GB",
+   "status": "offline",
+   "last_online": "2026-02-18"
+  }
+ ]
 }

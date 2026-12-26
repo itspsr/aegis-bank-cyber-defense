@@ -32,7 +32,7 @@ Sources (each optional — one failing keeps its last-good slice and never break
 | Source | What it adds |
 |--------|--------------|
 | [ransomware.live](https://www.ransomware.live/) | **Claimed** ransomware victims (24h / 7d totals, by victim country, recent list). ⚠️ These are **unverified claims from leak sites, not confirmed breaches**. Only victim/group/country/date/activity are stored — leak (onion) URLs, descriptions, screenshots and domains are never written to the repo. |
-| [abuse.ch Feodo Tracker](https://feodotracker.abuse.ch/) | Online botnet command-and-control servers, aggregated by country and malware family. Raw IPs are never stored or displayed — counts only. |
+| [abuse.ch Feodo Tracker](https://feodotracker.abuse.ch/) | Online botnet command-and-control servers, aggregated by country and malware family for the globe, plus a capped `c2_indicators` list of the public IOC IPs (online first, max 200) that the Blocklist module can load as candidate block entries. Verify before blocking — shared hosting / recycled IPs cause false positives. |
 | [CISA KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known Exploited Vulnerabilities added in the last 7/14 days (public domain, attributed to CISA). |
 
 Globe markers sit at **country centroids** (approximate), sized by claimed victims (7d) + online C2; arcs toward India are **schematic direction only** — the feeds contain no attack paths. Country is the victim/C2 country as reported by each feed.
@@ -56,7 +56,8 @@ The Attack Simulator remains the **only** synthetic-event source, clearly labell
 | 9 | **Rule Builder** | IF → THEN rules that actually fire on dataset/manual/imported transactions; back-test before enabling |
 | 10 | **Reports** | Full-284,807-row ULB report + workspace sample summary, charts, Markdown/CSV/JSON export, printable view |
 | 11 | **Academy** | Bank-fraud lessons + scored quiz |
-| 12 | **Settings & Roles** | Admin/Analyst/Viewer permissions, thresholds that drive engines, themes, sound, audit log, backup/restore, Restore ULB / Clear-all |
+| 12 | **Blocklist / Firewall** | Attacker indicator intake (manual IP/CIDR/domain, paste-log auto-extract with preview, .txt/.csv import, one-click live Feodo C2 indicators), strict validation, private/reserved flagging, never-block allowlist + conflict detection, expiry/dedupe, block tester, and a rule generator (iptables, nftables, UFW, Nginx, Apache 2.4, Cloudflare WAF, AWS WAF JSON, Windows Firewall, fail2ban) with rollback in every export — for a server **you** own/administer, gated by an authorisation checkbox. India reporting panel (CERT-In / 1930 / cybercrime.gov.in) with a copyable incident-report draft; nothing is auto-sent |
+| 13 | **Settings & Roles** | Admin/Analyst/Viewer permissions, thresholds that drive engines, themes, sound, hash-chained audit log + verification, optional PIN lock, encrypted/plain backup & restore, Restore ULB / Clear-all |
 
 ## 💾 Persistence & your data
 
@@ -66,7 +67,18 @@ The Attack Simulator remains the **only** synthetic-event source, clearly labell
   - Transactions CSV/JSON: `timestamp,customer,amount,channel,device,location,beneficiary` — plus optional `label,elapsed_seconds,v14` for ULB-format rows (scored by the dataset engine).
   - Login events CSV/JSON: `timestamp,account,ip,device,location,result`.
   - Logs: `.log` / `.txt` / `.csv` upload or paste.
-- **Backup/restore:** full-workspace JSON export; import validates app/version/shape and confirms before replacing.
+- **Backup/restore:** full-workspace JSON export — **encrypted (AES-GCM-256, passphrase)** or plain (readable JSON, labelled with a warning). Import validates app/version/shape, detects encrypted backups and asks for the passphrase, and confirms before replacing.
+
+## 🔐 Security
+
+AEGIS is defensive and local-only; see [SECURITY.md](SECURITY.md) for reporting (GitHub Security Advisories / issues; [`.well-known/security.txt`](.well-known/security.txt)).
+
+- **Content-Security-Policy:** `default-src 'self'`, `connect-src 'self'` (the page can fetch only its own origin — `data/live-attacks.json`), `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`, `referrer: no-referrer`. Honest limit: `script-src`/`style-src` still need `'unsafe-inline'` because this is a single-file app with inline JS/CSS and no build step; Google Fonts is the only third-party origin allowed (fonts/styles).
+- **Import/export safety:** prototype-pollution guard (`__proto__`/`constructor`/`prototype` stripped at any depth) on all JSON imports/restores, 5 MB import caps, XSS escaping of feed/imported strings, control-character stripping, and CSV formula-injection escaping (`= + - @` cells prefixed) on every CSV export.
+- **Workspace PIN lock (optional, off by default):** 4–8 digit PIN stored only as a salted PBKDF2-HMAC-SHA256 hash (WebCrypto); locks on load, on demand, and after 10 minutes idle; wrong PINs are delayed. **Plainly: the PIN is a local lock, not encryption of `localStorage`** — anyone with your browser profile can read the stored workspace. Forgot PIN = clear workspace data (no backdoor).
+- **Tamper-evident audit log:** every entry is SHA-256 hash-chained to the previous one; Settings → **Verify audit chain** detects edited/deleted/reordered entries (legacy entries are migrated with a genesis marker).
+- **Encrypted backup:** AES-GCM-256 + PBKDF2-HMAC-SHA256 (210,000 iterations) passphrase encryption for exported workspaces — this is the real protection for exported data. The passphrase is never stored; lose it and the backup is unrecoverable. Plain backup remains available with a warning label.
+- **Firewall rule safety:** rules are generated only from strictly validated IP/CIDR/domain indicators; private/reserved/loopback and very broad ranges are flagged and excluded unless you explicitly override per entry; allowlisted (never-block) indicators are always excluded and shown as conflicts; free-text is control-stripped so it cannot inject shell/PowerShell/nginx lines; copy/download requires ticking *“I own or am authorised to administer the target server”*. AEGIS never connects to or changes any server — including any bank's.
 
 ## 🚀 Run it
 
@@ -87,7 +99,7 @@ Or use the [live app](https://itspsr.github.io/aegis-bank-cyber-defense/).
 - **Enriched sample** — 12.3% fraud in-app vs 0.173% full data. Always use [REPORT.md](REPORT.md) full-data numbers when quoting.
 - **Teaching baseline, not a production model.** The explainable rule's full-data precision/recall are published above and in REPORT.md.
 - **Live layer is claims + counts, not confirmed attacks.** Ransomware victims are unverified leak-site claims; a listed organisation may not have been breached. Feodo C2 counts cover only the botnet families that tracker follows. Do not use the live layer for decisions about real organisations.
-- **Not connected to any real bank.** AEGIS never scans, contacts or attacks real systems, never opens pasted links, and must not be used for decisions about real people or payments.
+- **Not connected to any real bank.** AEGIS never scans, contacts or attacks real systems, never opens pasted links, and must not be used for decisions about real people or payments. The Blocklist module cannot block attackers on any bank's server — only that bank's own SOC can change its infrastructure; AEGIS generates rules for a server **you** own/administer, which you review and apply yourself (verify indicators first: shared hosting/CGNAT/recycled IPs can lock out innocent users).
 - **Never enter real banking credentials/OTP/PIN**, and do not import real customer PII. In a real fraud emergency in India: call your bank, dial **1930**, report at cybercrime.gov.in.
 
 ## 🤝 Support

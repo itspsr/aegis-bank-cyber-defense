@@ -12,7 +12,12 @@ Sources
    breaches. Only victim/group/country/date/activity are kept; leak
    (onion) URLs, descriptions, screenshots and domains are NEVER stored.
 2. abuse.ch Feodo Tracker - botnet C2 servers. Aggregated by country
-   and malware family; raw IPs are never written to the output.
+   and malware family for the globe, plus a capped c2_indicators list
+   of the public IOC IPs (online first) so the AEGIS Blocklist module
+   can offer them as candidate firewall-block entries. These are
+   public indicators of compromise published for defensive blocking;
+   admins must still verify before blocking (shared hosting / recycled
+   IPs cause false positives).
 3. CISA Known Exploited Vulnerabilities (KEV) catalog (public domain).
 
 Behaviour
@@ -30,6 +35,7 @@ Behaviour
 """
 
 import argparse
+import ipaddress
 import json
 import os
 import sys
@@ -226,21 +232,65 @@ def fetch_ransomware(now):
 
 
 def fetch_feodo(now):
-    """Botnet C2 servers from abuse.ch Feodo Tracker (counts only)."""
+    """Botnet C2 servers from abuse.ch Feodo Tracker.
+
+    Counts by country/malware for the globe, plus c2_indicators: the
+    public IOC IPs (validated, online first, then most recently seen,
+    capped at 200) for the Blocklist / Firewall module. Hostnames and
+    ASN names from the feed are not stored.
+    """
     data = fetch_json(URLS["feodo"])
     if not isinstance(data, list):
         raise ValueError("unexpected shape: %s" % type(data).__name__)
-    online = [r for r in data if isinstance(r, dict)
-              and clean(r.get("status"), 20).lower() == "online"]
+    rows = [r for r in data if isinstance(r, dict)]
+    online = [r for r in rows
+              if clean(r.get("status"), 20).lower() == "online"]
     by_country = Counter(country_entry(r.get("country"))[0] for r in online)
     by_malware = Counter(clean(r.get("malware"), 60) or "unknown" for r in online)
+    indicators = []
+    for r in rows:
+        try:
+            ip = str(ipaddress.ip_address(clean(r.get("ip_address"), 45)))
+        except ValueError:
+            continue  # never publish an unvalidated indicator
+        try:
+            port = int(r.get("port"))
+            if not 1 <= port <= 65535:
+                port = None
+        except (TypeError, ValueError):
+            port = None
+        last_online = parse_date(r.get("last_online"))
+        indicators.append({
+            "ip": ip,
+            "port": port,
+            "malware": clean(r.get("malware"), 60) or "unknown",
+            "country": country_entry(r.get("country"))[0],
+            "status": clean(r.get("status"), 20).lower() or "unknown",
+            "last_online": last_online.date().isoformat() if last_online else "",
+        })
+    # Online first, then most recently seen; dedupe by IP keeping best.
+    indicators.sort(key=lambda i: (i["status"] != "online",
+                                   _neg_date(i["last_online"]), i["ip"]))
+    seen, deduped = set(), []
+    for ind in indicators:
+        if ind["ip"] in seen:
+            continue
+        seen.add(ind["ip"])
+        deduped.append(ind)
     return {
         "count": len(data),
         "c2_online": len(online),
         "c2_total": len(data),
         "by_country": dict(by_country),
         "by_malware": dict(by_malware.most_common(12)),
+        "indicators": deduped[:200],
     }
+
+
+def _neg_date(iso):
+    """Sort key: later ISO dates first (empty dates last)."""
+    dt = parse_date(iso)
+    return -dt.timestamp() if dt else float("inf")
 
 
 def fetch_kev(now):
@@ -301,7 +351,8 @@ def last_good_slice(previous, source):
                 "c2_total": totals.get("c2_total", 0),
                 "by_country": {c["code"]: c.get("c2", 0) for c in by_country
                                if c.get("c2")},
-                "by_malware": previous.get("c2_by_malware", {})}
+                "by_malware": previous.get("c2_by_malware", {}),
+                "indicators": previous.get("c2_indicators", [])}
     if source == "cisa_kev":
         return {"count": previous.get("sources", {}).get(source, {}).get("count", 0),
                 "kev_7d": totals.get("kev_7d", 0),
@@ -347,7 +398,9 @@ def build(now, previous):
         "note": ("Claimed ransomware victims are unverified leak-site claims "
                  "(ransomware.live), not confirmed breaches. C2 counts are "
                  "online botnet command-and-control servers (abuse.ch Feodo "
-                 "Tracker). KEV = CISA Known Exploited Vulnerabilities."),
+                 "Tracker); c2_indicators lists their public IOC IPs for "
+                 "defensive blocklists — verify before blocking. "
+                 "KEV = CISA Known Exploited Vulnerabilities."),
         "sources": sources,
         "totals": {
             "victims_24h": rw.get("victims_24h", 0),
@@ -361,6 +414,7 @@ def build(now, previous):
         "recent_victims": rw.get("recent", [])[:30],
         "kev_recent": kev.get("recent", [])[:20],
         "c2_by_malware": fe.get("by_malware", {}),
+        "c2_indicators": (fe.get("indicators") or [])[:200],
     }
 
 
@@ -369,7 +423,8 @@ def write_atomic(path, payload):
     if len(text.encode("utf-8")) > MAX_BYTES:
         payload = dict(payload, by_country=payload["by_country"][:30],
                        recent_victims=payload["recent_victims"][:15],
-                       kev_recent=payload["kev_recent"][:10])
+                       kev_recent=payload["kev_recent"][:10],
+                       c2_indicators=(payload.get("c2_indicators") or [])[:50])
         text = json.dumps(payload, ensure_ascii=False, indent=1)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
