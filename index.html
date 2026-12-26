@@ -61,9 +61,10 @@ button{min-height:38px;cursor:pointer}
 .nav-btn.on{color:var(--cyan);background:linear-gradient(90deg,rgba(0,229,255,.16),transparent);border-color:var(--line);box-shadow:inset 3px 0 0 var(--cyan)}
 .nav-count{margin-left:auto;background:var(--red);color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:0 7px;font-family:"JetBrains Mono"}
 .side-foot{margin-top:auto;padding:12px 8px 4px;border-top:1px solid rgba(0,229,255,.15);color:var(--dim);font-size:13.5px;line-height:1.45}
+.side-foot .badge{white-space:normal;line-height:1.45;max-width:100%}
 #mainWrap{min-width:0;display:flex;flex-direction:column}
 #topbar{position:sticky;top:0;z-index:35;background:rgba(3,8,22,.85);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-#ticker{flex:1;min-width:180px;overflow:hidden;white-space:nowrap;color:var(--muted);font-family:"JetBrains Mono";font-size:12.5px;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+#ticker{flex:1 1 160px;min-width:0;overflow:hidden;white-space:nowrap;color:var(--muted);font-family:"JetBrains Mono";font-size:12.5px;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
 #ticker span{display:inline-block;padding-left:100%;animation:tick 42s linear infinite}
 @keyframes tick{to{transform:translateX(-100%)}}
 .top-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -612,7 +613,7 @@ function bars(data,labels,color,height){height=height||150;const mx=Math.max(...
 function donut(obj){const cols=["#00e5ff","#ff2ea6","#ffb300","#00ff9d","#8b7bff"];const total=Object.values(obj).reduce((a,b)=>a+b,0);
  let acc=0;const R=52,C=2*Math.PI*R;let s='<svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Attack type chart">';
  Object.entries(obj).forEach(([k,v],i)=>{const frac=v/total;s+='<circle cx="75" cy="75" r="'+R+'" fill="none" stroke="'+cols[i%5]+'" stroke-width="20" stroke-dasharray="'+(frac*C-3)+' '+C+'" stroke-dashoffset="'+(-acc*C)+'" transform="rotate(-90 75 75)"><title>'+esc(k)+': '+v+'%</title></circle>';acc+=frac;});
- s+='<text x="50%" y="48%" text-anchor="middle" fill="#fff" font-family="Orbitron" font-weight="800" font-size="17">'+total+'</text><text x="50%" y="60%" text-anchor="middle" fill="#8fb3cc" font-size="10.5">events</text></svg>';
+ s+='<text x="50%" y="48%" text-anchor="middle" fill="#fff" font-family="Orbitron" font-weight="800" font-size="17">'+total+'%</text><text x="50%" y="60%" text-anchor="middle" fill="#8fb3cc" font-size="10.5">of workspace</text></svg>';
  const legend=Object.entries(obj).map(([k,v],i)=>'<div class="row" style="gap:7px"><span class="dot" style="background:'+cols[i%5]+'"></span>'+esc(k)+' <b class="mono">'+v+'%</b></div>').join("");
  return '<div class="row" style="align-items:center;gap:18px">'+s+'<div>'+legend+'</div></div>';}
 function toast(msg,kind){const t=document.createElement("div");t.className="toast "+(kind||"");t.innerHTML=msg;
@@ -790,7 +791,7 @@ function drawGlobe(){
    if(i>0&&hub.z>0.05){
     const mx=(p.x+hub.x)/2,my=(p.y+hub.y)/2-R*0.22;
     ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(mx,my,hub.x,hub.y);
-    ctx.strokeStyle="rgba(255,46,166,0.45)";ctx.lineWidth=1.4;
+    ctx.strokeStyle="rgba(255,46,166,0.9)";ctx.lineWidth=2;ctx.shadowColor="rgba(255,46,166,0.8)";ctx.shadowBlur=6;
     ctx.setLineDash([5,7]);ctx.lineDashOffset=reduced?0:-t*60;ctx.stroke();ctx.setLineDash([]);
     const u=reduced?0.5:(t*0.22+i*0.19)%1;
     const qx=(1-u)*(1-u)*p.x+2*(1-u)*u*mx+u*u*hub.x,qy=(1-u)*(1-u)*p.y+2*(1-u)*u*my+u*u*hub.y;
