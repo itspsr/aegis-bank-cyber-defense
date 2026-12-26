@@ -138,7 +138,9 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 @media(max-width:1180px){.g5{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:880px){
  #app,#app.collapsed{grid-template-columns:1fr}
- #side{position:fixed;left:0;top:0;width:264px;transform:translateX(-105%);transition:transform .3s;box-shadow:20px 0 50px rgba(0,0,0,.6)}
+ #side{position:fixed;left:0;top:0;width:264px;transform:translateX(-105%);transition:transform .3s;box-shadow:20px 0 50px rgba(0,0,0,.6);background:var(--bg2)}
+ .panel p{overflow-wrap:break-word}
+ input[type=file]{max-width:100%}
  #side.open{transform:none}
  #app.collapsed .logo-txt,#app.collapsed .nav-label,#app.collapsed .side-foot{display:block}
  #menuBtn{display:inline-flex}
