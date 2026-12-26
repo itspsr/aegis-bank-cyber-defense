@@ -34,6 +34,16 @@ Sources (each optional — one failing keeps its last-good slice and never break
 | [ransomware.live](https://www.ransomware.live/) | **Claimed** ransomware victims (24h / 7d totals, by victim country, recent list). ⚠️ These are **unverified claims from leak sites, not confirmed breaches**. Only victim/group/country/date/activity are stored — leak (onion) URLs, descriptions, screenshots and domains are never written to the repo. |
 | [abuse.ch Feodo Tracker](https://feodotracker.abuse.ch/) | Online botnet command-and-control servers, aggregated by country and malware family for the globe, plus a capped `c2_indicators` list of the public IOC IPs (online first, max 200) that the Blocklist module can load as candidate block entries. Verify before blocking — shared hosting / recycled IPs cause false positives. |
 | [CISA KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known Exploited Vulnerabilities added in the last 7/14 days (public domain, attributed to CISA). |
+| [Spamhaus DROP + DROPv6](https://www.spamhaus.org/drop/) | Hijacked/criminal netblocks (The Spamhaus Project). Refetched at most every 6 hours per Spamhaus terms. |
+| [blocklist.de](https://www.blocklist.de/en/index.html) · [CINS Army](https://cinsscore.com/) · [ipsum](https://github.com/stamparm/ipsum) (MIT) · [Emerging Threats compromised](https://rules.emergingthreats.net/) · [Binary Defense](https://www.binarydefense.com/) · [GreenSnow](https://greensnow.co/) · [Firehol level1](https://iplists.firehol.org/) | Attacker/compromised IP lists, aggregated into a capped lookup index (top 22,000 IPs, multi-source first; full counts in the registry). |
+| [Tor exit nodes](https://check.torproject.org/torbulkexitlist) | Anonymity-network exits — **not inherently malicious**; flagged separately, never auto-blocked. |
+| [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) | Active phishing links; domains sampled (10,000) for matching, URLs stored **defanged** only. |
+| [FIRST EPSS](https://www.first.org/epss/) | Exploit-probability scores (top 20 + scores for recent KEV CVEs). |
+| [Have I Been Pwned](https://haveibeenpwned.com/) | Breach catalogue (CC BY 4.0, credited in-app): recent 100 by added date. No email search. |
+| [NIST NVD](https://nvd.nist.gov/) | CVEs published in the last 7 days with CVSS where present. |
+| [BleepingComputer](https://www.bleepingcomputer.com/) · [The Hacker News](https://thehackernews.com/) | Security headlines (RSS titles/links/dates only). CERT-In has no machine-readable RSS — the app links to cert-in.org.in advisories directly. |
+
+**19 sources total**, all in one `data/live-attacks.json` (~1.4 MB, workflow unchanged). Dropped honestly: abuse.ch SSLBL (deprecated/empty), URLhaus/ThreatFox/MalwareBazaar (auth key required), OpenPhish community (no-redistribution terms), DShield (non-commercial licence). Lookup caps are disclosed in the UI; not-listed never means safe.
 
 Globe markers sit at **country centroids** (approximate), sized by claimed victims (7d) + online C2; arcs toward India are **schematic direction only** — the feeds contain no attack paths. Country is the victim/C2 country as reported by each feed.
 
@@ -48,7 +58,7 @@ The Attack Simulator remains the **only** synthetic-event source, clearly labell
 | 1 | **Command Center** | Sample/full-data KPIs with enrichment disclosure, explained security score, realistic globe with hourly live-attack layer (claimed victims + botnet C2 + CISA KEV, layer toggle, refresh, stale labelling) plus ULB Europe layer, event feed, full-data elapsed-hour fraud chart, verdict mix, top-5 riskiest transactions |
 | 2 | **Fraud Detector** | ULB dataset replay (play/pause/speed) + your imported UPI/card/net-banking/ATM data; factor-by-factor scoring (dataset rule for ULB rows), Allow/OTP/Hold, engine-vs-label, approve/block (saved as local overrides), manual test, search/filters, CSV export |
 | 3 | **Login Guard** | Starts empty (no logins in ULB data). Import login events → brute-force, credential-stuffing, impossible-travel, new-device detection, auto-lock countdowns, allow/block lists, sessions |
-| 4 | **Phishing & Scam Checker** | Text-only URL/SMS/email/UPI analysis with highlighted warning signs — **pasted links are never opened** |
+| 4 | **Phishing & Scam Checker** | Text-only URL/SMS/email/UPI analysis with highlighted warning signs + live Phishing.Database domain match — **pasted links are never opened** |
 | 5 | **Log Analyzer** | Upload/paste/sample logs → SQLi, XSS, traversal, probing, flood, auth-failure findings with suggested defences |
 | 6 | **Attack Simulator** | Training-only synthetic scenarios with timed defence reactions; zero network traffic |
 | 7 | **Incident Center** | Starts empty; incidents from your actions/simulations/imports, with priority, assignee, notes, checklists |
@@ -57,7 +67,8 @@ The Attack Simulator remains the **only** synthetic-event source, clearly labell
 | 10 | **Reports** | Full-284,807-row ULB report + workspace sample summary, charts, Markdown/CSV/JSON export, printable view |
 | 11 | **Academy** | Bank-fraud lessons + scored quiz |
 | 12 | **Blocklist / Firewall** | Attacker indicator intake (manual IP/CIDR/domain, paste-log auto-extract with preview, .txt/.csv import, one-click live Feodo C2 indicators), strict validation, private/reserved flagging, never-block allowlist + conflict detection, expiry/dedupe, block tester, and a rule generator (iptables, nftables, UFW, Nginx, Apache 2.4, Cloudflare WAF, AWS WAF JSON, Windows Firewall, fail2ban) with rollback in every export — for a server **you** own/administer, gated by an authorisation checkbox. India reporting panel (CERT-In / 1930 / cybercrime.gov.in) with a copyable incident-report draft; nothing is auto-sent |
-| 13 | **Settings & Roles** | Admin/Analyst/Viewer permissions, thresholds that drive engines, themes, sound, hash-chained audit log + verification, optional PIN lock, encrypted/plain backup & restore, Restore ULB / Clear-all |
+| 13 | **Threat Intel** | Indicator lookup (IP/domain/URL/CVE/hash) across all 19 feeds with explainable IP-reputation score, CVE patch priority (KEV + EPSS + CVSS), breach watch (HIBP), advisories/news, source registry with live status + attribution, one-click feed loads into Blocklist, CSV/JSON/STIX-lite indicator export. All lookups are local; phishing URLs defanged, never fetched |
+| 14 | **Settings & Roles** | Admin/Analyst/Viewer permissions, thresholds that drive engines, themes, sound, hash-chained audit log + verification, optional PIN lock, encrypted/plain backup & restore, Restore ULB / Clear-all |
 
 ## 💾 Persistence & your data
 

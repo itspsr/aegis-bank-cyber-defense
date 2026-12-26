@@ -37,6 +37,10 @@ AEGIS is a **defensive, local-only** tool:
 - It never scans, contacts, or attacks third-party systems, and pasted
   links are analysed as text only (never opened).
 
+- Threat-intel lookups search the hourly same-origin feed file locally;
+  indicators are never probed, resolved, or fetched, and phishing URLs
+  are stored/shown defanged.
+
 Out of scope: vulnerabilities in third-party data feeds (ransomware.live,
 abuse.ch, CISA), the ULB dataset itself, and reports asking AEGIS to act
 against a real bank's infrastructure — it cannot and will not.

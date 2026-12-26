@@ -377,8 +377,10 @@ def build(now, previous):
                              "count": (carried or {}).get("count", 0),
                              "error": clean(exc, 200),
                              "carried_over": carried is not None}
-    if not any_ok:
+    intel_registry, intel, intel_ok = build_intel(now, previous, slices)
+    if not any_ok and not intel_ok:
         return None
+    any_ok = any_ok or intel_ok
 
     victims_by = (slices.get("ransomware_live") or {}).get("by_country", {})
     c2_by = (slices.get("feodo_tracker") or {}).get("by_country", {})
@@ -409,23 +411,48 @@ def build(now, previous):
             "c2_total": fe.get("c2_total", 0),
             "kev_7d": kev.get("kev_7d", 0),
             "kev_14d": kev.get("kev_14d", 0),
+            "sources_live": sum(1 for r in _full_registry(sources, intel_registry) if r["ok"]),
+            "sources_total": len(SOURCE_META),
+            "indicators_loaded": len(intel.get("ip_index", {})),
+            "phishing_domains": (intel.get("phishing") or {}).get("total_domains", 0),
+            "breaches_30d": (intel.get("breaches") or {}).get("added_30d", 0),
         },
         "by_country": merged[:60],
         "recent_victims": rw.get("recent", [])[:30],
         "kev_recent": kev.get("recent", [])[:20],
         "c2_by_malware": fe.get("by_malware", {}),
         "c2_indicators": (fe.get("indicators") or [])[:200],
+        "source_registry": _full_registry(sources, intel_registry),
+        "intel": intel,
     }
 
 
+def _full_registry(core_sources, intel_registry):
+    by_id = {r["id"]: r for r in intel_registry}
+    out = []
+    for sid, name, category, url, attribution in SOURCE_META:
+        info = core_sources.get(sid) or by_id.get(sid) or {}
+        out.append({"id": sid, "name": name, "category": category,
+                    "url": url, "attribution": attribution,
+                    "ok": bool(info.get("ok")),
+                    "fetched_at": info.get("fetched_at", ""),
+                    "count": info.get("count", 0),
+                    **({"error": info["error"]} if info.get("error") else {}),
+                    **({"carried_over": True} if info.get("carried_over") else {}),
+                    **({"cached": True} if info.get("cached") else {})})
+    return out
+
+
 def write_atomic(path, payload):
-    text = json.dumps(payload, ensure_ascii=False, indent=1, sort_keys=False)
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if len(text.encode("utf-8")) > MAX_BYTES:
-        payload = dict(payload, by_country=payload["by_country"][:30],
-                       recent_victims=payload["recent_victims"][:15],
-                       kev_recent=payload["kev_recent"][:10],
-                       c2_indicators=(payload.get("c2_indicators") or [])[:50])
-        text = json.dumps(payload, ensure_ascii=False, indent=1)
+        intel = dict(payload.get("intel") or {})
+        intel["ip_index"] = dict(list(intel.get("ip_index", {}).items())[:12000])
+        phish = dict(intel.get("phishing") or {})
+        phish["domains"] = phish.get("domains", [])[:5000]
+        intel["phishing"] = phish
+        payload = dict(payload, intel=intel)
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
     try:
@@ -468,6 +495,418 @@ def main(argv=None):
     print("totals: %s" % json.dumps(payload["totals"]))
     print("wrote %s (%d bytes)" % (out, size))
     return 0
+
+
+
+# ============================================================ mega feeds
+# 16 additional public defensive feeds (19 sources total). Every feed
+# is optional with per-source isolation + last-good carry-over from the
+# previous file's "intel" section. Lookup data is capped and compact:
+# IPs are aggregated into ip_index {ip: "source-codes"} prioritising
+# multi-source IPs; CIDRs into cidr_index [[cidr, code]]; phishing
+# domains capped with a deterministic sample. Full counts are kept in
+# the source registry so caps are disclosed in the UI.
+import hashlib
+import re
+import urllib.parse
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+
+MAX_BYTES = 1500 * 1024
+
+SOURCE_META = [
+    # id, name, category, url, attribution/licence
+    ("ransomware_live", "Ransomware.live claimed victims", "ransomware",
+     "https://www.ransomware.live/", "ransomware.live — unverified leak-site claims"),
+    ("feodo_tracker", "abuse.ch Feodo Tracker botnet C2", "botnet-c2",
+     "https://feodotracker.abuse.ch/", "abuse.ch Feodo Tracker"),
+    ("cisa_kev", "CISA Known Exploited Vulnerabilities", "vulnerability",
+     "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+     "CISA KEV catalog (public domain)"),
+    ("spamhaus_drop4", "Spamhaus DROP (IPv4)", "ip-blocklist",
+     "https://www.spamhaus.org/drop/", "The Spamhaus Project — DROP list"),
+    ("spamhaus_drop6", "Spamhaus DROPv6 (IPv6)", "ip-blocklist",
+     "https://www.spamhaus.org/drop/", "The Spamhaus Project — DROPv6 list"),
+    ("blocklist_de", "blocklist.de attacker IPs", "ip-blocklist",
+     "https://www.blocklist.de/en/index.html", "blocklist.de"),
+    ("cins_army", "CINS Army bad-guys list", "ip-blocklist",
+     "https://cinsscore.com/", "CINS Score / Sentinel IPS"),
+    ("tor_exits", "Tor exit nodes", "anonymity",
+     "https://check.torproject.org/torbulkexitlist",
+     "Tor Project — anonymity network, NOT inherently malicious"),
+    ("ipsum", "ipsum (IPs on 3+ lists)", "ip-blocklist",
+     "https://github.com/stamparm/ipsum", "ipsum by stamparm (MIT)"),
+    ("phishing_db", "Phishing.Database active links", "phishing",
+     "https://github.com/Phishing-Database/Phishing.Database",
+     "Phishing.Database (community) — URLs stored defanged"),
+    ("epss", "FIRST EPSS exploit probability", "vulnerability",
+     "https://www.first.org/epss/", "FIRST EPSS"),
+    ("hibp_breaches", "Have I Been Pwned breach catalogue", "breaches",
+     "https://haveibeenpwned.com/", "Have I Been Pwned (CC BY 4.0)"),
+    ("nvd_recent", "NVD recent CVEs (7 days)", "vulnerability",
+     "https://nvd.nist.gov/", "NIST National Vulnerability Database"),
+    ("news_bleeping", "BleepingComputer headlines", "news",
+     "https://www.bleepingcomputer.com/", "BleepingComputer RSS"),
+    ("news_thn", "The Hacker News headlines", "news",
+     "https://thehackernews.com/", "The Hacker News RSS"),
+    ("et_compromised", "Emerging Threats compromised IPs", "ip-blocklist",
+     "https://rules.emergingthreats.net/", "Proofpoint Emerging Threats (open)"),
+    ("firehol_level1", "Firehol level1 blocklist", "ip-blocklist",
+     "https://iplists.firehol.org/", "Firehol blocklist-ipsets (attribution)"),
+    ("binarydefense", "Binary Defense banlist", "ip-blocklist",
+     "https://www.binarydefense.com/", "Binary Defense"),
+    ("greensnow", "GreenSnow blocklist", "ip-blocklist",
+     "https://greensnow.co/", "GreenSnow"),
+]
+IP_CODES = {"feodo_tracker": "F", "blocklist_de": "B", "cins_army": "C",
+            "tor_exits": "T", "ipsum": "I", "et_compromised": "E",
+            "binarydefense": "D", "greensnow": "G"}
+CIDR_CODES = {"spamhaus_drop4": "S", "spamhaus_drop6": "6",
+              "firehol_level1": "H"}
+FEED_URLS = {
+    "spamhaus_drop4": "https://www.spamhaus.org/drop/drop_v4.json",
+    "spamhaus_drop6": "https://www.spamhaus.org/drop/drop_v6.json",
+    "blocklist_de": "https://lists.blocklist.de/lists/all.txt",
+    "cins_army": "https://cinsscore.com/list/ci-badguys.txt",
+    "tor_exits": "https://check.torproject.org/torbulkexitlist",
+    "ipsum": "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt",
+    "phishing_db": "https://phish.co.za/latest/phishing-links-ACTIVE.txt",
+    "et_compromised": "https://rules.emergingthreats.net/blockrules/compromised-ips.txt",
+    "firehol_level1": "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset",
+    "binarydefense": "https://www.binarydefense.com/banlist.txt",
+    "greensnow": "https://blocklist.greensnow.co/greensnow.txt",
+}
+
+
+def fetch_text(url, cap=30 * 1024 * 1024):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        raw = resp.read(cap)
+    return raw.decode("utf-8", "replace")
+
+
+def parse_ip_lines(text):
+    ips = []
+    for line in text.splitlines():
+        token = line.strip().split()[0] if line.strip() else ""
+        if not token or token.startswith("#"):
+            continue
+        try:
+            ips.append(str(ipaddress.ip_address(token)))
+        except ValueError:
+            continue
+    return ips
+
+
+def parse_cidr_lines(text):
+    nets = []
+    for line in text.splitlines():
+        token = line.strip().split()[0] if line.strip() else ""
+        if not token or token.startswith("#"):
+            continue
+        try:
+            nets.append(str(ipaddress.ip_network(token, strict=False)))
+        except ValueError:
+            continue
+    return nets
+
+
+def fetch_ip_list(source):
+    ips = parse_ip_lines(fetch_text(FEED_URLS[source]))
+    if not ips:
+        raise ValueError("no valid IPs parsed")
+    return len(ips), {"ips": sorted(set(ips))}
+
+
+def fetch_spamhaus(source, previous, now):
+    """Spamhaus DROP: refetch at most every 6h (terms: automated
+    downloads at least 1 hour apart; we are stricter)."""
+    prev_reg = {r["id"]: r for r in (previous or {}).get("source_registry", [])}
+    prev_intel = (previous or {}).get("intel", {})
+    fetched = parse_date((prev_reg.get(source) or {}).get("fetched_at"))
+    cached = [n for n, c in prev_intel.get("cidr_index", [])
+              if CIDR_CODES.get(source) == c] or None
+    if cached and fetched and now - fetched < timedelta(hours=6):
+        return len(cached), {"cidrs": cached, "cached": True,
+                             "fetched_at": fetched.isoformat()}
+    nets, note = [], ""
+    for line in fetch_text(FEED_URLS[source]).splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("cidr"):
+            try:
+                nets.append(str(ipaddress.ip_network(row["cidr"], strict=False)))
+            except ValueError:
+                continue
+        elif isinstance(row, dict):
+            note = clean(row.get("copyright") or row.get("date"), 160)
+    if not nets:
+        raise ValueError("no DROP ranges parsed")
+    return len(nets), {"cidrs": sorted(set(nets)), "note": note}
+
+
+def defang(url):
+    return (url.replace("https://", "hxxps://").replace("http://", "hxxp://")
+            .replace(".", "[.]"))
+
+
+def fetch_phishing(now):
+    text = fetch_text(FEED_URLS["phishing_db"], cap=40 * 1024 * 1024)
+    urls = [l.strip() for l in text.splitlines()
+            if l.strip().startswith(("http://", "https://"))]
+    if not urls:
+        raise ValueError("no phishing URLs parsed")
+    domains = set()
+    for u in urls:
+        try:
+            host = urllib.parse.urlsplit(u).hostname
+        except ValueError:
+            host = None
+        if host:
+            domains.add(host.lower().rstrip("."))
+    # Deterministic sample of domains (hash order) capped at 10k.
+    sampled = sorted(domains,
+                       key=lambda d: hashlib.md5(d.encode()).hexdigest())[:10000]
+    return len(urls), {
+        "total_urls": len(urls), "total_domains": len(domains),
+        "domains": sorted(sampled),
+        "sample_defanged": [defang(clean(u, 200)) for u in urls[:40]],
+    }
+
+
+def fetch_epss(now, kev_cves):
+    top = fetch_json("https://api.first.org/data/v1/epss?order=!epss&limit=20")
+    rows = top.get("data") if isinstance(top, dict) else None
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("unexpected EPSS shape")
+    def norm(r):
+        try:
+            return {"cve": clean(r.get("cve"), 30),
+                    "epss": round(float(r.get("epss")), 5),
+                    "percentile": round(float(r.get("percentile")), 5)}
+        except (TypeError, ValueError):
+            return None
+    top20 = [x for x in (norm(r) for r in rows) if x]
+    scores = {}
+    if kev_cves:
+        q = urllib.parse.quote(",".join(kev_cves[:60]))
+        data = fetch_json("https://api.first.org/data/v1/epss?cve=" + q)
+        for r in (data.get("data") or []) if isinstance(data, dict) else []:
+            n = norm(r)
+            if n:
+                scores[n["cve"]] = n
+    return int(top.get("total") or len(top20)), {"top": top20, "kev_scores": scores}
+
+
+def fetch_hibp(now):
+    data = fetch_json("https://haveibeenpwned.com/api/v3/breaches")
+    if not isinstance(data, list) or not data:
+        raise ValueError("unexpected HIBP shape")
+    rows = []
+    for r in data:
+        if not isinstance(r, dict):
+            continue
+        added = parse_date(r.get("AddedDate"))
+        rows.append({
+            "name": clean(r.get("Title") or r.get("Name"), 80),
+            "domain": clean(r.get("Domain"), 80),
+            "breach_date": clean(r.get("BreachDate"), 12),
+            "added_date": added.date().isoformat() if added else "",
+            "pwn_count": int(r.get("PwnCount") or 0),
+            "data_classes": [clean(c, 40) for c in (r.get("DataClasses") or [])][:8],
+            "verified": bool(r.get("IsVerified")),
+            "_added": added,
+        })
+    rows.sort(key=lambda r: r["_added"] or datetime.min.replace(tzinfo=timezone.utc),
+              reverse=True)
+    recent = [{k: v for k, v in r.items() if not k.startswith("_")}
+              for r in rows[:100]]
+    return len(data), {"total": len(data),
+                       "added_30d": sum(1 for r in rows if r["_added"]
+                                        and r["_added"] >= now - timedelta(days=30)),
+                       "recent": recent}
+
+
+def fetch_nvd(now):
+    fmt = lambda d: d.strftime("%Y-%m-%dT%H:%M:%S.000")
+    url = ("https://services.nvd.nist.gov/rest/json/cves/2.0?pubStartDate=%s"
+           "&pubEndDate=%s&resultsPerPage=50"
+           % (fmt(now - timedelta(days=7)), fmt(now)))
+    data = fetch_json(url)
+    vulns = data.get("vulnerabilities") if isinstance(data, dict) else None
+    if not isinstance(vulns, list):
+        raise ValueError("unexpected NVD shape")
+    rows = []
+    for item in vulns:
+        cve = (item or {}).get("cve") or {}
+        desc = ""
+        for d in cve.get("descriptions") or []:
+            if d.get("lang") == "en":
+                desc = clean(d.get("value"), 220)
+                break
+        cvss = None
+        metrics = cve.get("metrics") or {}
+        for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV2"):
+            arr = metrics.get(key) or []
+            if arr:
+                try:
+                    cvss = float(arr[0]["cvssData"]["baseScore"])
+                except (KeyError, TypeError, ValueError):
+                    cvss = None
+                break
+        rows.append({"cve": clean(cve.get("id"), 30),
+                     "published": clean(cve.get("published"), 12),
+                     "cvss": cvss, "summary": desc})
+    rows.sort(key=lambda r: (r["cvss"] is None, -(r["cvss"] or 0)))
+    return int(data.get("totalResults") or len(rows)), {"recent": rows[:50]}
+
+
+def fetch_rss(url, source_name, limit=15):
+    text = fetch_text(url, cap=5 * 1024 * 1024)
+    root = ET.fromstring(text)
+    items = []
+    for item in root.iter("item"):
+        title = clean(item.findtext("title"), 180)
+        link = clean(item.findtext("link"), 300)
+        pub = item.findtext("pubDate") or ""
+        when = None
+        try:
+            when = parsedate_to_datetime(pub)
+        except (TypeError, ValueError):
+            when = parse_date(pub)
+        if title and link.startswith(("https://", "http://")):
+            items.append({"title": title, "link": link,
+                          "date": when.date().isoformat() if when else "",
+                          "source": source_name})
+        if len(items) >= limit:
+            break
+    if not items:
+        raise ValueError("no RSS items parsed")
+    return len(items), {"items": items}
+
+
+def build_intel(now, previous, slices):
+    """Fetch the 16 extra feeds; returns (registry_entries, intel)."""
+    prev_intel = (previous or {}).get("intel", {})
+    prev_reg = {r["id"]: r for r in (previous or {}).get("source_registry", [])}
+    kev_cves = [k["cve"] for k in (slices.get("cisa_kev") or {}).get("recent", [])]
+    fetchers = {
+        "spamhaus_drop4": lambda: fetch_spamhaus("spamhaus_drop4", previous, now),
+        "spamhaus_drop6": lambda: fetch_spamhaus("spamhaus_drop6", previous, now),
+        "blocklist_de": lambda: fetch_ip_list("blocklist_de"),
+        "cins_army": lambda: fetch_ip_list("cins_army"),
+        "tor_exits": lambda: fetch_ip_list("tor_exits"),
+        "ipsum": lambda: fetch_ip_list("ipsum"),
+        "et_compromised": lambda: fetch_ip_list("et_compromised"),
+        "binarydefense": lambda: fetch_ip_list("binarydefense"),
+        "greensnow": lambda: fetch_ip_list("greensnow"),
+        "firehol_level1": lambda: (lambda nets: (len(nets), {"cidrs": sorted(set(nets))}))(
+            parse_cidr_lines(fetch_text(FEED_URLS["firehol_level1"]))),
+        "phishing_db": lambda: fetch_phishing(now),
+        "epss": lambda: fetch_epss(now, kev_cves),
+        "hibp_breaches": lambda: fetch_hibp(now),
+        "nvd_recent": lambda: fetch_nvd(now),
+        "news_bleeping": lambda: fetch_rss("https://www.bleepingcomputer.com/feed/",
+                                           "BleepingComputer"),
+        "news_thn": lambda: fetch_rss("https://feeds.feedburner.com/TheHackersNews",
+                                      "The Hacker News"),
+    }
+    # Previous per-source raw data for carry-over.
+    prev_raw = prev_intel.get("_raw", {})
+    registry, raw, any_ok = [], {}, False
+    meta = {m[0]: m for m in SOURCE_META}
+    for source, fetcher in fetchers.items():
+        try:
+            count, data = fetcher()
+            any_ok = True
+            raw[source] = data
+            registry.append({"id": source, "ok": True,
+                             "fetched_at": data.get("fetched_at") or now.isoformat(),
+                             "count": count,
+                             **({"cached": True} if data.get("cached") else {})})
+        except Exception as exc:  # noqa: BLE001
+            carried = prev_raw.get(source)
+            if carried is None and source in IP_CODES:
+                code = IP_CODES[source]
+                ips = [ip for ip, codes in prev_intel.get("ip_index", {}).items()
+                       if code in codes]
+                carried = {"ips": ips} if ips else None
+            if carried is not None:
+                raw[source] = carried
+            registry.append({"id": source, "ok": False,
+                             "fetched_at": now.isoformat(),
+                             "count": (prev_reg.get(source) or {}).get("count", 0),
+                             "error": clean(exc, 160),
+                             "carried_over": carried is not None})
+    if not any_ok and not raw:
+        return registry, prev_intel, False
+
+    # Aggregate IP index: ip -> source codes, multi-source first, cap 22k.
+    ip_codes = defaultdict(set)
+    feodo_ips = [i["ip"] for i in (slices.get("feodo_tracker") or {}).get("indicators", [])]
+    for ip in feodo_ips:
+        ip_codes[ip].add(IP_CODES["feodo_tracker"])
+    for source, code in IP_CODES.items():
+        if source == "feodo_tracker":
+            continue
+        for ip in (raw.get(source) or {}).get("ips", []):
+            ip_codes[ip].add(code)
+    ranked = sorted(ip_codes.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    ip_index = {ip: "".join(sorted(codes)) for ip, codes in ranked[:22000]}
+    cidr_index, cidr_by_source = [], {}
+    for source, code in CIDR_CODES.items():
+        nets = (raw.get(source) or {}).get("cidrs", [])
+        cidr_by_source[source] = nets
+        cidr_index.extend([n, code] for n in nets)
+    phish = raw.get("phishing_db") or {}
+    epss = raw.get("epss") or {}
+    hibp = raw.get("hibp_breaches") or {}
+    # CVE watch: KEV recent + EPSS + NVD merged by CVE id.
+    cve_watch = {}
+    for k in (slices.get("cisa_kev") or {}).get("recent", []):
+        cve_watch[k["cve"]] = {"cve": k["cve"], "kev": True,
+                               "vendor": k["vendor"], "product": k["product"],
+                               "date_added": k["date_added"],
+                               "ransomware_use": k["ransomware_use"]}
+    for cve, s in (epss.get("kev_scores") or {}).items():
+        cve_watch.setdefault(cve, {"cve": cve})["epss"] = s["epss"]
+        cve_watch[cve]["percentile"] = s["percentile"]
+    for n in (raw.get("nvd_recent") or {}).get("recent", []):
+        row = cve_watch.setdefault(n["cve"], {"cve": n["cve"]})
+        row.update({"cvss": n["cvss"], "published": n["published"],
+                    "summary": n["summary"]})
+    for t in epss.get("top", []):
+        row = cve_watch.setdefault(t["cve"], {"cve": t["cve"]})
+        row.setdefault("epss", t["epss"])
+        row.setdefault("percentile", t["percentile"])
+    intel = {
+        "ip_index": ip_index,
+        "ip_index_total": len(ip_codes),
+        "ip_codes": {v: k for k, v in IP_CODES.items()},
+        "cidr_index": cidr_index,
+        "cidr_codes": {v: k for k, v in CIDR_CODES.items()},
+        "phishing": phish,
+        "cve_watch": sorted(cve_watch.values(),
+                            key=lambda r: (not r.get("kev"),
+                                           -(r.get("epss") or 0),
+                                           -(r.get("cvss") or 0)))[:120],
+        "epss_top": epss.get("top", []),
+        "breaches": hibp,
+        "news": ((raw.get("news_bleeping") or {}).get("items", [])
+                 + (raw.get("news_thn") or {}).get("items", [])),
+        "tor_count": len((raw.get("tor_exits") or {}).get("ips", [])),
+        "_raw": {k: v for k, v in raw.items()
+                 if k not in ("blocklist_de", "cins_army", "ipsum",
+                              "et_compromised", "binarydefense", "greensnow",
+                              "tor_exits")},
+    }
+    # IP-list carry-over reconstructs from ip_index codes next run.
+    return registry, intel, any_ok
 
 
 if __name__ == "__main__":

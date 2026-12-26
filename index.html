@@ -685,7 +685,8 @@ function initState(keep){
       phishInput:"",phishResult:null,logFilter:"All",quizAnswers:{},quizSubmitted:false,lessonsDone:{},
       ruleEdit:null,ruleTest:null,custQ:"",importMsg:"",loginImportMsg:"",confirm:null,
       blQ:"",blFilter:"All",blFormat:"iptables",blTarget:"My server",blAuth:false,
-      blPreview:null,blMsg:"",blTestResult:null,blReportDraft:"",auditVerify:""},
+      blPreview:null,blMsg:"",blTestResult:null,blReportDraft:"",auditVerify:"",
+      intelQ:"",intelResult:null,intelMsg:"",cveQ:"",breachQ:""},
   quizBest:null};
  if(mode==="ulb"){
   S.transactions=loadUlbTransactions();
@@ -722,6 +723,7 @@ const PAGES=[["command","Command Center","grid"],["fraud","Fraud Detector","acti
  ["phishing","Phishing Checker","mail"],["logs","Log Analyzer","file"],["simulator","Attack Simulator","zap"],
  ["incidents","Incident Center","alert"],["customers","Customer Profiles","users"],["rules","Rule Builder","sliders"],
  ["reports","Reports","chart"],["academy","Academy","book"],["blocklist","Blocklist / Firewall","wall"],
+ ["intel","Threat Intel","globe"],
  ["settings","Settings & Roles","gear"]];
 const pageTitle=id=>(PAGES.find(p=>p[0]===id)||[])[1]||id;
 function head(title,sub){return '<div class="page-head"><div class="grow"><h1>'+title+'</h1><p>'+sub+'</p></div><span class="badge">'+badgeText()+'</span></div>';}
@@ -770,7 +772,7 @@ const csvCell=v=>{let t=String(v??"");if(/^[=+\-@\t\r]/.test(t))t="'"+t;
    local-file use falls back to the last cached copy, then to the
    embedded snapshot below, always labelled with its date. Every
    feed string is escaped before rendering (attacker-controlled). */
-const LIVE_SNAPSHOT={"generated_at":"2026-12-26T18:12:01+00:00","sources":{"ransomware_live":{"ok":true,"fetched_at":"2026-12-26T18:12:01+00:00","count":1083},"feodo_tracker":{"ok":true,"fetched_at":"2026-12-26T18:12:01+00:00","count":5},"cisa_kev":{"ok":true,"fetched_at":"2026-12-26T18:12:01+00:00","count":1867}},"totals":{"victims_24h":41,"victims_7d":398,"c2_online":1,"c2_total":5,"kev_7d":6,"kev_14d":43},"c2_by_malware":{"QakBot":1},"by_country":[{"code":"US","name":"United States","lat":39.8,"lon":-98.6,"victims":163,"c2":1,"total":164},{"code":"??","name":"Unknown","lat":null,"lon":null,"victims":50,"c2":0,"total":50},{"code":"DE","name":"Germany","lat":51.1,"lon":10.4,"victims":26,"c2":0,"total":26},{"code":"GB","name":"United Kingdom","lat":54.0,"lon":-2.5,"victims":12,"c2":0,"total":12},{"code":"CA","name":"Canada","lat":56.1,"lon":-106.3,"victims":10,"c2":0,"total":10},{"code":"CH","name":"Switzerland","lat":46.8,"lon":8.2,"victims":10,"c2":0,"total":10},{"code":"AU","name":"Australia","lat":-25.3,"lon":133.8,"victims":8,"c2":0,"total":8},{"code":"ES","name":"Spain","lat":40.2,"lon":-3.6,"victims":8,"c2":0,"total":8},{"code":"FR","name":"France","lat":46.6,"lon":2.5,"victims":7,"c2":0,"total":7},{"code":"MX","name":"Mexico","lat":23.6,"lon":-102.6,"victims":7,"c2":0,"total":7},{"code":"NL","name":"Netherlands","lat":52.2,"lon":5.3,"victims":7,"c2":0,"total":7},{"code":"TW","name":"Taiwan","lat":23.7,"lon":121.0,"victims":6,"c2":0,"total":6},{"code":"BR","name":"Brazil","lat":-14.2,"lon":-51.9,"victims":5,"c2":0,"total":5},{"code":"IN","name":"India","lat":21.1,"lon":78.4,"victims":5,"c2":0,"total":5},{"code":"NZ","name":"New Zealand","lat":-41.8,"lon":172.8,"victims":5,"c2":0,"total":5},{"code":"PH","name":"Philippines","lat":12.9,"lon":121.8,"victims":5,"c2":0,"total":5},{"code":"AE","name":"UAE","lat":24.2,"lon":54.3,"victims":3,"c2":0,"total":3},{"code":"AR","name":"Argentina","lat":-38.4,"lon":-63.6,"victims":3,"c2":0,"total":3},{"code":"BE","name":"Belgium","lat":50.6,"lon":4.6,"victims":3,"c2":0,"total":3},{"code":"CN","name":"China","lat":35.0,"lon":104.9,"victims":3,"c2":0,"total":3},{"code":"ID","name":"Indonesia","lat":-2.2,"lon":118.0,"victims":3,"c2":0,"total":3},{"code":"IT","name":"Italy","lat":42.8,"lon":12.8,"victims":3,"c2":0,"total":3},{"code":"MY","name":"Malaysia","lat":4.2,"lon":102.2,"victims":3,"c2":0,"total":3},{"code":"SG","name":"Singapore","lat":1.35,"lon":103.8,"victims":3,"c2":0,"total":3},{"code":"TH","name":"Thailand","lat":15.9,"lon":101.0,"victims":3,"c2":0,"total":3},{"code":"CO","name":"Colombia","lat":4.6,"lon":-74.1,"victims":2,"c2":0,"total":2},{"code":"IL","name":"Israel","lat":31.0,"lon":34.9,"victims":2,"c2":0,"total":2},{"code":"NO","name":"Norway","lat":64.6,"lon":11.5,"victims":2,"c2":0,"total":2},{"code":"PL","name":"Poland","lat":51.9,"lon":19.4,"victims":2,"c2":0,"total":2},{"code":"RU","name":"Russia","lat":60.0,"lon":90.0,"victims":2,"c2":0,"total":2},{"code":"TR","name":"Türkiye","lat":39.0,"lon":35.2,"victims":2,"c2":0,"total":2},{"code":"VE","name":"Venezuela","lat":6.4,"lon":-66.6,"victims":2,"c2":0,"total":2},{"code":"VN","name":"Vietnam","lat":14.1,"lon":108.3,"victims":2,"c2":0,"total":2},{"code":"ZA","name":"South Africa","lat":-29.0,"lon":24.7,"victims":2,"c2":0,"total":2},{"code":"AT","name":"Austria","lat":47.6,"lon":14.1,"victims":1,"c2":0,"total":1},{"code":"BO","name":"Bolivia","lat":-16.3,"lon":-63.6,"victims":1,"c2":0,"total":1},{"code":"CR","name":"Costa Rica","lat":9.7,"lon":-84.0,"victims":1,"c2":0,"total":1},{"code":"CZ","name":"Czechia","lat":49.8,"lon":15.5,"victims":1,"c2":0,"total":1},{"code":"EC","name":"Ecuador","lat":-1.8,"lon":-78.2,"victims":1,"c2":0,"total":1},{"code":"FI","name":"Finland","lat":64.0,"lon":26.0,"victims":1,"c2":0,"total":1}],"recent_victims":[{"victim":"The Standard Club","group":"qilin","country":"GB","country_name":"United Kingdom","date":"2026-12-26","activity":"Financial Services"},{"victim":"FIBONA GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Hospitality"},{"victim":"RKM-Arens Anlagenbau GmbH + Uhlig Wel-Cor GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Manufacturing"},{"victim":"Lahntechnik GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Manufacturing"},{"victim":"Melimu","group":"thegentlemen","country":"FI","country_name":"Finland","date":"2026-12-26","activity":"Education"},{"victim":"Licking Heights Local School District","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Education"},{"victim":"Secure America","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Technology"},{"victim":"Lumos Nigeria","group":"thegentlemen","country":"NG","country_name":"Nigeria","date":"2026-12-26","activity":"Energy & Utilities"},{"victim":"Lueder Larkin Hunter","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Professional Services"},{"victim":"Citrus Grande Hotel Pattaya","group":"thegentlemen","country":"TH","country_name":"Thailand","date":"2026-12-26","activity":"Hospitality"},{"victim":"Blue Stone","group":"thegentlemen","country":"AU","country_name":"Australia","date":"2026-12-26","activity":"Education"},{"victim":"Calbee America","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Retail & E-Commerce"}],"kev_recent":[{"cve":"CVE-2026-156442","vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-156441","vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-125615","vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-144980","vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-138442","vendor":"ServiceNow","product":"ServiceNow AI Platform","date_added":"2026-12-22","ransomware_use":"Unknown"},{"cve":"CVE-2026-145459","vendor":"Apple","product":"iOS and iPadOS","date_added":"2026-12-22","ransomware_use":"Unknown"},{"cve":"CVE-2026-152070","vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-152079","vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown"}]};
+const LIVE_SNAPSHOT={"generated_at":"2026-12-26T18:47:00+00:00","sources":{"ransomware_live":{"ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1083},"feodo_tracker":{"ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":5},"cisa_kev":{"ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1867}},"totals":{"victims_24h":39,"victims_7d":398,"c2_online":1,"c2_total":5,"kev_7d":6,"kev_14d":43,"sources_live":19,"sources_total":19,"indicators_loaded":22000,"phishing_domains":39292,"breaches_30d":10},"c2_by_malware":{"QakBot":1},"by_country":[{"code":"US","name":"United States","lat":39.8,"lon":-98.6,"victims":163,"c2":1,"total":164},{"code":"??","name":"Unknown","lat":null,"lon":null,"victims":50,"c2":0,"total":50},{"code":"DE","name":"Germany","lat":51.1,"lon":10.4,"victims":26,"c2":0,"total":26},{"code":"GB","name":"United Kingdom","lat":54.0,"lon":-2.5,"victims":12,"c2":0,"total":12},{"code":"CA","name":"Canada","lat":56.1,"lon":-106.3,"victims":10,"c2":0,"total":10},{"code":"CH","name":"Switzerland","lat":46.8,"lon":8.2,"victims":10,"c2":0,"total":10},{"code":"AU","name":"Australia","lat":-25.3,"lon":133.8,"victims":8,"c2":0,"total":8},{"code":"ES","name":"Spain","lat":40.2,"lon":-3.6,"victims":8,"c2":0,"total":8},{"code":"FR","name":"France","lat":46.6,"lon":2.5,"victims":7,"c2":0,"total":7},{"code":"MX","name":"Mexico","lat":23.6,"lon":-102.6,"victims":7,"c2":0,"total":7},{"code":"NL","name":"Netherlands","lat":52.2,"lon":5.3,"victims":7,"c2":0,"total":7},{"code":"TW","name":"Taiwan","lat":23.7,"lon":121.0,"victims":6,"c2":0,"total":6},{"code":"BR","name":"Brazil","lat":-14.2,"lon":-51.9,"victims":5,"c2":0,"total":5},{"code":"IN","name":"India","lat":21.1,"lon":78.4,"victims":5,"c2":0,"total":5},{"code":"NZ","name":"New Zealand","lat":-41.8,"lon":172.8,"victims":5,"c2":0,"total":5},{"code":"PH","name":"Philippines","lat":12.9,"lon":121.8,"victims":5,"c2":0,"total":5},{"code":"AE","name":"UAE","lat":24.2,"lon":54.3,"victims":3,"c2":0,"total":3},{"code":"AR","name":"Argentina","lat":-38.4,"lon":-63.6,"victims":3,"c2":0,"total":3},{"code":"BE","name":"Belgium","lat":50.6,"lon":4.6,"victims":3,"c2":0,"total":3},{"code":"CN","name":"China","lat":35.0,"lon":104.9,"victims":3,"c2":0,"total":3}],"recent_victims":[{"victim":"The Standard Club","group":"qilin","country":"GB","country_name":"United Kingdom","date":"2026-12-26","activity":"Financial Services"},{"victim":"FIBONA GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Hospitality"},{"victim":"RKM-Arens Anlagenbau GmbH + Uhlig Wel-Cor GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Manufacturing"},{"victim":"Lahntechnik GmbH","group":"payload","country":"DE","country_name":"Germany","date":"2026-12-26","activity":"Manufacturing"},{"victim":"Melimu","group":"thegentlemen","country":"FI","country_name":"Finland","date":"2026-12-26","activity":"Education"},{"victim":"Licking Heights Local School District","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Education"},{"victim":"Secure America","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Technology"},{"victim":"Lumos Nigeria","group":"thegentlemen","country":"NG","country_name":"Nigeria","date":"2026-12-26","activity":"Energy & Utilities"},{"victim":"Lueder Larkin Hunter","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Professional Services"},{"victim":"Citrus Grande Hotel Pattaya","group":"thegentlemen","country":"TH","country_name":"Thailand","date":"2026-12-26","activity":"Hospitality"},{"victim":"Blue Stone","group":"thegentlemen","country":"AU","country_name":"Australia","date":"2026-12-26","activity":"Education"},{"victim":"Calbee America","group":"thegentlemen","country":"US","country_name":"United States","date":"2026-12-26","activity":"Retail & E-Commerce"}],"kev_recent":[{"cve":"CVE-2026-156442","vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-156441","vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-125615","vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-144980","vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown"},{"cve":"CVE-2026-138442","vendor":"ServiceNow","product":"ServiceNow AI Platform","date_added":"2026-12-22","ransomware_use":"Unknown"},{"cve":"CVE-2026-145459","vendor":"Apple","product":"iOS and iPadOS","date_added":"2026-12-22","ransomware_use":"Unknown"},{"cve":"CVE-2026-152070","vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-152079","vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-146888","vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-146879","vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-146868","vendor":"Mitel","product":"MiCollab and MiVoice","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-146859","vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-146857","vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-155117","vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-155111","vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-155112","vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown"},{"cve":"CVE-2026-151754","vendor":"Barracuda Networks","product":"Email Security Gateway (ESG)","date_added":"2026-12-17","ransomware_use":"Unknown"},{"cve":"CVE-2026-154269","vendor":"Drupal","product":"Core","date_added":"2026-12-17","ransomware_use":"Unknown"},{"cve":"CVE-2026-133146","vendor":"Ping Identity","product":"PingAM","date_added":"2026-12-17","ransomware_use":"Unknown"},{"cve":"CVE-2022-32793","vendor":"Apple","product":"Multiple Products","date_added":"2026-12-16","ransomware_use":"Unknown"}],"c2_indicators":[{"ip":"50.16.16.211","port":443,"malware":"QakBot","country":"US","status":"online","last_online":"2026-03-12"},{"ip":"162.243.103.246","port":8080,"malware":"Emotet","country":"US","status":"offline","last_online":"2026-03-07"},{"ip":"27.133.154.218","port":443,"malware":"QakBot","country":"JP","status":"offline","last_online":"2026-03-05"},{"ip":"34.204.119.63","port":443,"malware":"QakBot","country":"US","status":"offline","last_online":"2026-03-01"},{"ip":"178.62.3.223","port":443,"malware":"QakBot","country":"GB","status":"offline","last_online":"2026-02-18"}],"source_registry":[{"id":"ransomware_live","name":"Ransomware.live claimed victims","category":"ransomware","url":"https://www.ransomware.live/","attribution":"ransomware.live — unverified leak-site claims","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1083},{"id":"feodo_tracker","name":"abuse.ch Feodo Tracker botnet C2","category":"botnet-c2","url":"https://feodotracker.abuse.ch/","attribution":"abuse.ch Feodo Tracker","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":5},{"id":"cisa_kev","name":"CISA Known Exploited Vulnerabilities","category":"vulnerability","url":"https://www.cisa.gov/known-exploited-vulnerabilities-catalog","attribution":"CISA KEV catalog (public domain)","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1867},{"id":"spamhaus_drop4","name":"Spamhaus DROP (IPv4)","category":"ip-blocklist","url":"https://www.spamhaus.org/drop/","attribution":"The Spamhaus Project — DROP list","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1769},{"id":"spamhaus_drop6","name":"Spamhaus DROPv6 (IPv6)","category":"ip-blocklist","url":"https://www.spamhaus.org/drop/","attribution":"The Spamhaus Project — DROPv6 list","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":91},{"id":"blocklist_de","name":"blocklist.de attacker IPs","category":"ip-blocklist","url":"https://www.blocklist.de/en/index.html","attribution":"blocklist.de","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":26077},{"id":"cins_army","name":"CINS Army bad-guys list","category":"ip-blocklist","url":"https://cinsscore.com/","attribution":"CINS Score / Sentinel IPS","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":15000},{"id":"tor_exits","name":"Tor exit nodes","category":"anonymity","url":"https://check.torproject.org/torbulkexitlist","attribution":"Tor Project — anonymity network, NOT inherently malicious","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1344},{"id":"ipsum","name":"ipsum (IPs on 3+ lists)","category":"ip-blocklist","url":"https://github.com/stamparm/ipsum","attribution":"ipsum by stamparm (MIT)","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":20313},{"id":"phishing_db","name":"Phishing.Database active links","category":"phishing","url":"https://github.com/Phishing-Database/Phishing.Database","attribution":"Phishing.Database (community) — URLs stored defanged","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":60659},{"id":"epss","name":"FIRST EPSS exploit probability","category":"vulnerability","url":"https://www.first.org/epss/","attribution":"FIRST EPSS","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":434534},{"id":"hibp_breaches","name":"Have I Been Pwned breach catalogue","category":"breaches","url":"https://haveibeenpwned.com/","attribution":"Have I Been Pwned (CC BY 4.0)","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1065},{"id":"nvd_recent","name":"NVD recent CVEs (7 days)","category":"vulnerability","url":"https://nvd.nist.gov/","attribution":"NIST National Vulnerability Database","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":4007},{"id":"news_bleeping","name":"BleepingComputer headlines","category":"news","url":"https://www.bleepingcomputer.com/","attribution":"BleepingComputer RSS","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":15},{"id":"news_thn","name":"The Hacker News headlines","category":"news","url":"https://thehackernews.com/","attribution":"The Hacker News RSS","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":15},{"id":"et_compromised","name":"Emerging Threats compromised IPs","category":"ip-blocklist","url":"https://rules.emergingthreats.net/","attribution":"Proofpoint Emerging Threats (open)","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1884},{"id":"firehol_level1","name":"Firehol level1 blocklist","category":"ip-blocklist","url":"https://iplists.firehol.org/","attribution":"Firehol blocklist-ipsets (attribution)","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":4626},{"id":"binarydefense","name":"Binary Defense banlist","category":"ip-blocklist","url":"https://www.binarydefense.com/","attribution":"Binary Defense","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":4364},{"id":"greensnow","name":"GreenSnow blocklist","category":"ip-blocklist","url":"https://greensnow.co/","attribution":"GreenSnow","ok":true,"fetched_at":"2026-12-26T18:47:00+00:00","count":1825}],"intel":{"ip_index":{},"ip_index_total":53049,"cidr_index":[],"phishing":{"total_urls":60659,"total_domains":39292,"domains":[],"sample_defanged":["hxxp://00000000000000000update[.]emy[.]ba","hxxp://0000000000c0[.]x9xcax2a[.]workers[.]dev","hxxp://000000000a0uutlook[.]weebly[.]com","hxxp://00000002[.]c1[.]biz","hxxp://0000-1t8[.]pages[.]dev","hxxp://0[.]0[.]0[.]0forum[.]cryptonight[.]net","hxxp://0000h00003[.]byethost7[.]com/?i=1","hxxp://0[.]0[.]0[.]0mailgate[.]cryptonight[.]net","hxxp://0[.]0[.]0[.]0ns10[.]cryptonight[.]net","hxxp://0[.]0[.]0[.]0ssl[.]cryptonight[.]net"]},"cve_watch":[{"cve":"CVE-2026-125615","kev":true,"vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown","epss":0.8246,"percentile":0.99675},{"cve":"CVE-2026-154269","kev":true,"vendor":"Drupal","product":"Core","date_added":"2026-12-17","ransomware_use":"Unknown","epss":0.23955,"percentile":0.97952},{"cve":"CVE-2026-151754","kev":true,"vendor":"Barracuda Networks","product":"Email Security Gateway (ESG)","date_added":"2026-12-17","ransomware_use":"Unknown","epss":0.07256,"percentile":0.94655},{"cve":"CVE-2026-146859","kev":true,"vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.0556,"percentile":0.93273},{"cve":"CVE-2026-146888","kev":true,"vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.03843,"percentile":0.9072},{"cve":"CVE-2026-138442","kev":true,"vendor":"ServiceNow","product":"ServiceNow AI Platform","date_added":"2026-12-22","ransomware_use":"Unknown","epss":0.03327,"percentile":0.89301},{"cve":"CVE-2026-152079","kev":true,"vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.03171,"percentile":0.88765},{"cve":"CVE-2026-155112","kev":true,"vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.03128,"percentile":0.88607},{"cve":"CVE-2026-133146","kev":true,"vendor":"Ping Identity","product":"PingAM","date_added":"2026-12-17","ransomware_use":"Unknown","epss":0.02874,"percentile":0.87617},{"cve":"CVE-2026-146868","kev":true,"vendor":"Mitel","product":"MiCollab and MiVoice","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.02451,"percentile":0.85322},{"cve":"CVE-2022-32793","kev":true,"vendor":"Apple","product":"Multiple Products","date_added":"2026-12-16","ransomware_use":"Unknown","epss":0.02247,"percentile":0.83918},{"cve":"CVE-2026-145459","kev":true,"vendor":"Apple","product":"iOS and iPadOS","date_added":"2026-12-22","ransomware_use":"Unknown","epss":0.01835,"percentile":0.80193},{"cve":"CVE-2026-155111","kev":true,"vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.01739,"percentile":0.79061},{"cve":"CVE-2026-146857","kev":true,"vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.01634,"percentile":0.77733},{"cve":"CVE-2026-156441","kev":true,"vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown","epss":0.01624,"percentile":0.7757},{"cve":"CVE-2026-146879","kev":true,"vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.01376,"percentile":0.73658},{"cve":"CVE-2026-144980","kev":true,"vendor":"Six Apart","product":"Movable Type","date_added":"2026-12-23","ransomware_use":"Unknown","epss":0.01298,"percentile":0.72072},{"cve":"CVE-2026-156442","kev":true,"vendor":"Quantum","product":"CatDV","date_added":"2026-12-23","ransomware_use":"Unknown","epss":0.01143,"percentile":0.68479},{"cve":"CVE-2026-152070","kev":true,"vendor":"Acronis","product":"Acronis Backup","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.00916,"percentile":0.6202},{"cve":"CVE-2026-155117","kev":true,"vendor":"Mitel","product":"MiCollab","date_added":"2026-12-18","ransomware_use":"Unknown","epss":0.0057,"percentile":0.48414},{"cve":"CVE-2026-99999","epss":0.00788,"percentile":0.57974},{"cve":"CVE-2027-20594","epss":0.00536,"percentile":0.4648},{"cve":"CVE-2027-20593","epss":0.0049,"percentile":0.43427},{"cve":"CVE-2027-20601","epss":0.0043,"percentile":0.38702},{"cve":"CVE-2027-20600","epss":0.0043,"percentile":0.38702}],"epss_top":[{"cve":"CVE-2027-20601","epss":0.0043,"percentile":0.38702},{"cve":"CVE-2027-20600","epss":0.0043,"percentile":0.38702},{"cve":"CVE-2027-20599","epss":0.00426,"percentile":0.38332},{"cve":"CVE-2027-20598","epss":0.00426,"percentile":0.38332},{"cve":"CVE-2027-20597","epss":0.0043,"percentile":0.38702},{"cve":"CVE-2027-20596","epss":0.00426,"percentile":0.38332},{"cve":"CVE-2027-20595","epss":0.00426,"percentile":0.38332},{"cve":"CVE-2027-20594","epss":0.00536,"percentile":0.4648},{"cve":"CVE-2027-20593","epss":0.0049,"percentile":0.43427},{"cve":"CVE-2026-99999","epss":0.00788,"percentile":0.57974}],"breaches":{"total":1065,"added_30d":10,"recent":[{"name":"CCIJP","domain":"ccijp.fr","breach_date":"2026-12-21","added_date":"2026-12-24","pwn_count":84944,"data_classes":["Dates of birth","Email addresses","Genders","Names","Nationalities","Phone numbers","Photos","Physical addresses"],"verified":true},{"name":"Stanley Black & Decker","domain":"stanleyblackanddecker.com","breach_date":"2026-12-17","added_date":"2026-12-23","pwn_count":4571203,"data_classes":["Email addresses","Names","Phone numbers","Physical addresses","Support tickets","Warranty claims"],"verified":true},{"name":"Nestlé","domain":"nestle.com","breach_date":"2026-12-07","added_date":"2026-12-20","pwn_count":1048287,"data_classes":["Email addresses","Employers","Geographic locations","Job titles","Names","Phone numbers"],"verified":true},{"name":"Fnatic","domain":"fnatic.com","breach_date":"2026-12-11","added_date":"2026-12-12","pwn_count":269727,"data_classes":["Dates of birth","Email addresses","Geographic locations","Passwords","Purchases","Social media profiles","Usernames"],"verified":true},{"name":"BreachForums (breached.st)","domain":"breached.st","breach_date":"2026-12-03","added_date":"2026-12-10","pwn_count":330428,"data_classes":["Display names","Email addresses","Usernames"],"verified":true},{"name":"DoorDash (2026)","domain":"doordash.com","breach_date":"2026-10-22","added_date":"2026-12-07","pwn_count":273905108,"data_classes":["Email addresses","Names","Phone numbers","Physical addresses"],"verified":true},{"name":"LifeStance","domain":"lifestance.com","breach_date":"2026-12-01","added_date":"2026-12-02","pwn_count":1683676,"data_classes":["Appointments","Customer feedback","Email addresses","Health insurance information","Names","Personal health data","Phone numbers","Support tickets"],"verified":true},{"name":"BreachForums (2026)","domain":"bf.st","breach_date":"2026-12-01","added_date":"2026-12-02","pwn_count":711462,"data_classes":["Email addresses","Forum posts","Passwords","Private messages","Usernames"],"verified":true},{"name":"ARTE","domain":"arte.tv","breach_date":"2026-11-11","added_date":"2026-12-02","pwn_count":576724,"data_classes":["Email addresses","Names"],"verified":true},{"name":"Decathlon","domain":"decathlon.fr","breach_date":"2026-11-22","added_date":"2026-11-29","pwn_count":137535,"data_classes":["Email addresses","Names","Phone numbers","Physical addresses","Purchases"],"verified":true},{"name":"Bromcom","domain":"bromcom.com","breach_date":"2026-09-06","added_date":"2026-11-23","pwn_count":355051,"data_classes":["Email addresses"],"verified":true},{"name":"Too Lost","domain":"toolost.com","breach_date":"2026-11-02","added_date":"2026-11-20","pwn_count":724323,"data_classes":["Dates of birth","Driver's licenses","Email addresses","Government issued IDs","IP addresses","Names","Partial credit card data","Passport numbers"],"verified":true},{"name":"Careers360","domain":"careers360.com","breach_date":"2026-11-14","added_date":"2026-11-20","pwn_count":3609421,"data_classes":["Academic records","Castes","Email addresses","Genders","Names","Phone numbers"],"verified":true},{"name":"CastleRAT","domain":"","breach_date":"2026-11-12","added_date":"2026-11-13","pwn_count":430557,"data_classes":["Email addresses","Passwords"],"verified":true},{"name":"YouHack","domain":"youhack.ru","breach_date":"2013-05-29","added_date":"2026-11-11","pwn_count":7160849,"data_classes":["Email addresses","IP addresses","Passwords","Usernames"],"verified":true},{"name":"СберСпасибо (SberSpasibo)","domain":"spasibosberbank.ru","breach_date":"2023-03-09","added_date":"2026-11-11","pwn_count":3288711,"data_classes":["Bank card numbers","Dates of birth","Email addresses","Loyalty program details","Phone numbers"],"verified":true},{"name":"Harvard","domain":"harvard.edu","breach_date":"2025-11-18","added_date":"2026-11-03","pwn_count":850537,"data_classes":["Charitable donations","Citizenship statuses","Dates of birth","Education levels","Email addresses","Employers","Ethnicities","Family members' names"],"verified":true},{"name":"AfD","domain":"afd.de","breach_date":"2026-09-09","added_date":"2026-10-27","pwn_count":345439,"data_classes":["Email addresses","Email messages"],"verified":true},{"name":"Assurance Retraite","domain":"lassuranceretraite.fr","breach_date":"2024-09-01","added_date":"2026-10-20","pwn_count":70372,"data_classes":["Dates of birth","Email addresses","Family members' names","Government issued IDs","Income levels","Marital statuses","Names","Phone numbers"],"verified":true},{"name":"Gîtes de France","domain":"gites-de-france.com","breach_date":"2026-05-16","added_date":"2026-10-18","pwn_count":117574,"data_classes":["Booking details","Email addresses","Names","Phone numbers","Physical addresses"],"verified":true},{"name":"Crunchbase","domain":"crunchbase.com","breach_date":"2026-01-22","added_date":"2026-10-14","pwn_count":559908,"data_classes":["Email addresses","Employers","Job titles","Names","Phone numbers","Physical addresses","Social media profiles"],"verified":true},{"name":"Sharecare","domain":"sharecare.com","breach_date":"2026-08-12","added_date":"2026-10-12","pwn_count":318185,"data_classes":["Dates of birth","Email addresses","Employers","Genders","Government issued IDs","Job titles","Marital statuses","Names"],"verified":true},{"name":"Neogen","domain":"neogen.com","breach_date":"2026-08-29","added_date":"2026-10-09","pwn_count":435963,"data_classes":["Email addresses","Employers","Job titles","Names","Phone numbers","Physical addresses","Salutations"],"verified":true},{"name":"CyrusOne","domain":"cyrusone.com","breach_date":"2026-08-05","added_date":"2026-10-07","pwn_count":373460,"data_classes":["Email addresses","Employers","Job titles","Names","Phone numbers","Physical addresses","Support tickets"],"verified":true},{"name":"Double Counter","domain":"doublecounter.gg","breach_date":"2026-10-04","added_date":"2026-10-07","pwn_count":274922,"data_classes":["Email addresses","Geographic locations","Names","Usernames"],"verified":true}]},"news":[{"title":"Orlando Health confirms disruption caused by AI-powered ARTEX cyberattack","link":"https://www.bleepingcomputer.com/news/security/orlando-health-confirms-ai-powered-artex-cyberattack/","date":"2026-12-26","source":"BleepingComputer"},{"title":"Coinbase confirms Christmas Day exploit after $80 million in crypto withdrawals","link":"https://www.bleepingcomputer.com/news/security/coinbase-confirms-christmas-day-exploit-after-80-million-in-crypto-withdrawals/","date":"2026-12-26","source":"BleepingComputer"},{"title":"Kali Linux 2026.4 released with 5 new tools, GNOME 51","link":"https://www.bleepingcomputer.com/news/security/kali-linux-20264-released-with-5-new-tools-gnome-51/","date":"2026-12-26","source":"BleepingComputer"},{"title":"Google finds year-old Anacron backdoor affecting Debian, Ubuntu, Kali Linux","link":"https://www.bleepingcomputer.com/news/security/google-finds-year-old-anacron-backdoor-affecting-debian-ubuntu-kali-linux/","date":"2026-12-25","source":"BleepingComputer"},{"title":"Singapore healthcare data breach impacts 1.1 million people","link":"https://www.bleepingcomputer.com/news/security/singapore-healthcare-data-breach-impacts-11-million-people/","date":"2026-12-24","source":"BleepingComputer"},{"title":"KFC Japan warns of data breach affecting up to 17.45 million customers","link":"https://www.bleepingcomputer.com/news/security/kfc-japan-warns-of-data-breach-affecting-up-to-1745-million-customers/","date":"2026-12-24","source":"BleepingComputer"},{"title":"PaperCut NG, MF servers targeted in AI-assisted zero-day attacks","link":"https://www.bleepingcomputer.com/news/security/papercut-ng-mf-servers-targeted-in-ai-assisted-zero-day-attacks/","date":"2026-12-24","source":"BleepingComputer"},{"title":"Microsoft shares mitigations for unpatched Windows SMB flaw","link":"https://www.bleepingcomputer.com/news/security/microsoft-shares-mitigations-for-unpatched-windows-smb-flaw/","date":"2026-12-24","source":"BleepingComputer"},{"title":"MongoDB warns of critical flaw enabling admin password resets","link":"https://www.bleepingcomputer.com/news/security/critical-mongodb-ops-manager-flaw-lets-hackers-reset-admin-passwords/","date":"2026-12-24","source":"BleepingComputer"},{"title":"Casio says Yotpo breach exposed 1.35 million customer records","link":"https://www.bleepingcomputer.com/news/security/casio-says-yotpo-breach-exposed-135-million-customer-records/","date":"2026-12-23","source":"BleepingComputer"},{"title":"Australian agencies pause online services over holidays to thwart hackers","link":"https://www.bleepingcomputer.com/news/security/australian-agencies-pause-online-services-over-holidays-to-thwart-hackers/","date":"2026-12-23","source":"BleepingComputer"},{"title":"W3C resets all account passwords after hackers breach its systems","link":"https://www.bleepingcomputer.com/news/security/w3c-resets-all-account-passwords-after-hackers-breach-its-systems/","date":"2026-12-23","source":"BleepingComputer"},{"title":"DigiCert, Barnes & Noble sites compromised to steal credit cards","link":"https://www.bleepingcomputer.com/news/security/digicert-barnes-and-noble-sites-compromised-to-steal-credit-cards/","date":"2026-12-23","source":"BleepingComputer"},{"title":"InfraTrust warns of exploited network device flaws, AI-powered attacks","link":"https://www.bleepingcomputer.com/news/security/infratrust-warns-of-exploited-network-device-flaws-ai-powered-attacks/","date":"2026-12-23","source":"BleepingComputer"},{"title":"Game marketplace itch.io discloses data breach affecting early users","link":"https://www.bleepingcomputer.com/news/security/game-marketplace-itchio-discloses-data-breach-affecting-early-users/","date":"2026-12-23","source":"BleepingComputer"},{"title":"Nexi Breach Exposes Card Data From About 42,000 Transactions, Including Some CVVs","link":"https://thehackernews.com/2026/12/nexi-breach-exposes-card-data-from.html","date":"2026-12-26","source":"The Hacker News"}],"tor_count":1344}};
 const LIVE={data:LIVE_SNAPSHOT,origin:"snapshot",fetchedAt:null,error:null,
  layer:"both",nextCheck:null,timer:null};
 const liveNum=v=>{const n=Number(v);return isFinite(n)?n:0;};
@@ -796,11 +798,11 @@ function refreshLive(manual){
    try{localStorage.setItem("aegis-live-attacks",
     JSON.stringify({fetched_at:LIVE.fetchedAt,data:d}));}catch(e){}
    if(manual)toast("🌍 Live attack data refreshed — generated "+dateFmt(Date.parse(d.generated_at)),"ok");
-   if(typeof S!=="undefined"&&S&&S.page==="command")render(true);
+   if(typeof S!=="undefined"&&S&&["command","intel"].includes(S.page))render(true);
    return true;})
   .catch(err=>{LIVE.error=String(err&&err.message||err);
    if(manual)toast("⚠️ Could not refresh live data ("+esc(LIVE.error)+") — showing "+LIVE.origin+" copy","crit");
-   if(typeof S!=="undefined"&&S&&S.page==="command")render(true);
+   if(typeof S!=="undefined"&&S&&["command","intel"].includes(S.page))render(true);
    return false;});
 }
 function liveAgeText(gen){const mins=Math.max(0,Math.round((Date.now()-gen)/60000));
@@ -881,6 +883,18 @@ function livePanelHTML(){
 function kpi(label,val,sub,data,color,ic){
  return '<section class="panel kpi"><div class="k-label"><span>'+label+'</span><span style="color:'+color+'">'+icon(ic,18)+'</span></div>'+
  '<div class="k-val" data-count="'+val.raw+'">'+val.text+'</div><div class="k-sub">'+sub+'</div>'+spark(data,color)+'</section>';}
+
+function feedStripHTML(){
+ const t=LIVE.data.totals||{},reg=intelRegistry();
+ const crit=cvePriorityRows().filter(x=>x.kev&&(x.epss||0)>=0.1).length;
+ const cell=(l,v,s)=>'<div class="panel" style="flex:1;min-width:140px;padding:10px 12px"><div class="k-label"><span>'+l+'</span></div><div class="k-val" style="color:var(--cyan);font-size:22px">'+v+'</div><div class="k-sub">'+s+'</div></div>';
+ return '<div class="row" style="align-items:stretch;margin-top:16px" aria-label="Threat feed totals">'
+ +cell("Feeds live",(t.sources_live??reg.filter(x=>x.ok).length)+" / "+(t.sources_total??19),"hourly public sources")
+ +cell("Indicators loaded",num(t.indicators_loaded||0),"IP lookup set (capped)")
+ +cell("Phishing domains",num(t.phishing_domains||0),"Phishing.Database active")
+ +cell("KEV + EPSS critical",num(crit),"exploited & ≥10% EPSS")
+ +cell("Breaches · 30d",num(t.breaches_30d||0),"HIBP catalogue")
+ +'<button class="btn primary" data-nav="intel" style="align-self:center">Open Threat Intel →</button></div>';}
 function pageCommand(){
  const sec=securityScore(),[tl,tlc]=threatLevel();
  const ds=S.transactions.filter(t=>t.source==="ULB dataset");
@@ -920,7 +934,7 @@ function pageCommand(){
  +(S.events.length?S.events.slice(0,9).map(e=>'<div class="li"><span class="feed-dot" style="color:var(--'+({r:"red",a:"amber",g:"green",c:"cyan"}[e.level])+');background:currentColor"></span><div class="grow"><div>'+esc(e.msg)+'</div><div class="dim small mono">'+timeFmt(e.time)+' · '+esc(e.type)+'</div></div></div>').join("")
    :'<p class="muted">No events yet. Restore the ULB dataset or import data in Settings / Fraud Detector.</p>')
  +'</div><div class="row" style="margin-top:12px"><button class="btn sm" data-nav="fraud">Dataset replay</button><button class="btn sm ghost" data-nav="reports">Full-dataset report</button></div></section>'
- +'</div>'+livePanelHTML()+'<div class="grid g3" style="margin-top:16px">'
+ +'</div>'+feedStripHTML()+livePanelHTML()+'<div class="grid g3" style="margin-top:16px">'
  +'<section class="panel"><h2>'+icon("chart")+' Fraud rate by elapsed hour (full data)</h2>'+bars(ULB_FULL.hours.map(v=>Math.round(v*100)),["00 elapsed","12 elapsed","23 elapsed"],"#00e5ff",160)
  +'<p class="muted small">Full 284,807 rows. Bars = fraud rate ×100 (peak 1.713% at elapsed 02:00). Exact clock start is unpublished, so hours are elapsed-time hours.</p></section>'
  +'<section class="panel"><h2>'+icon("alert")+' Engine verdict mix (workspace)</h2>'+donut(verdictMix)
@@ -2188,9 +2202,243 @@ function pageBlocklist(){
  +'</div></div></section>';
 }
 
+
+/* ---------- 16b. Threat Intel (19 real public feeds, hourly) ----------
+   All data comes from the same-origin data/live-attacks.json built
+   hourly by tools/update_attacks.py from public defensive feeds.
+   Lookups are LOCAL searches over the loaded data — nothing is
+   scanned, probed, resolved or fetched. Phishing URLs are stored
+   and shown defanged and are never clickable. */
+const intelData=()=>((LIVE.data&&LIVE.data.intel)||{});
+const intelRegistry=()=>((LIVE.data&&LIVE.data.source_registry)||[]);
+const defangUrl=u=>String(u||"").replace(/^https:\/\//i,"hxxps://")
+ .replace(/^http:\/\//i,"hxxp://").replace(/\./g,"[.]");
+function ipToInt(ip){const p=String(ip).split(".");if(p.length!==4)return null;
+ let n=0;for(const x of p){if(!/^\d{1,3}$/.test(x)||+x>255)return null;n=n*256+ +x;}return n;}
+function ipv6ToBig(ip){try{let s=String(ip).toLowerCase();
+ if(s.includes(".")){const v4=s.slice(s.lastIndexOf(":")+1),n=ipToInt(v4);
+  if(n===null)return null;s=s.slice(0,s.lastIndexOf(":")+1)
+   +((n>>>16).toString(16))+":"+(n&65535).toString(16);}
+ const halves=s.split("::");if(halves.length>2)return null;
+ let parts;
+ if(halves.length===2){const a=halves[0]?halves[0].split(":"):[];
+  const b=halves[1]?halves[1].split(":"):[];
+  if(a.length+b.length>8)return null;
+  parts=[...a,...Array(8-a.length-b.length).fill("0"),...b];}
+ else{parts=s.split(":");if(parts.length!==8)return null;}
+ let n=0n;for(const x of parts){if(!/^[0-9a-f]{1,4}$/.test(x))return null;
+  n=(n<<16n)+BigInt(parseInt(x,16));}return n;}catch(e){return null;}}
+function cidrContains(cidr,ip){
+ const [net,bitsRaw]=String(cidr).split("/");const bits=+bitsRaw;
+ if(ip.includes(":")||net.includes(":")){
+  const a=ipv6ToBig(net),b=ipv6ToBig(ip);
+  if(a===null||b===null||!(bits>=0&&bits<=128))return false;
+  if(bits===0)return true;const shift=BigInt(128-bits);
+  return (a>>shift)===(b>>shift);}
+ const a=ipToInt(net),b=ipToInt(ip);
+ if(a===null||b===null||!(bits>=0&&bits<=32))return false;
+ if(bits===0)return true;const mask=(0xffffffff<<(32-bits))>>>0;
+ return ((a&mask)>>>0)===((b&mask)>>>0);}
+const INTEL_SOURCE_NAMES={F:"abuse.ch Feodo Tracker (botnet C2)",
+ B:"blocklist.de (attacker IPs)",C:"CINS Army",T:"Tor exit node (anonymity — not inherently malicious)",
+ I:"ipsum (3+ lists)",E:"Emerging Threats compromised",D:"Binary Defense banlist",
+ G:"GreenSnow",S:"Spamhaus DROP",6:"Spamhaus DROPv6",H:"Firehol level1"};
+function ipReputation(ip){
+ const intel=intelData(),codes=(intel.ip_index||{})[ip]||"";
+ const hits=[...codes].map(c=>({code:c,source:INTEL_SOURCE_NAMES[c]||c}));
+ const cidrHits=(intel.cidr_index||[]).filter(([net])=>cidrContains(net,ip))
+  .map(([net,code])=>({code,source:(INTEL_SOURCE_NAMES[code]||code)+" range "+net}));
+ const all=[...hits,...cidrHits];
+ let score=0;const parts=[];
+ const nonTor=all.filter(h=>h.code!=="T");
+ if(nonTor.length){const p=Math.min(70,nonTor.length*18);score+=p;
+  parts.push(nonTor.length+" malicious-IP list(s) → +"+p);}
+ if(all.some(h=>h.code==="F")){score+=25;parts.push("Active botnet C2 (Feodo) → +25");}
+ if(all.some(h=>h.code==="S"||h.code==="6")){score+=20;parts.push("Spamhaus DROP hijacked/criminal range → +20");}
+ if(all.some(h=>h.code==="T")){score+=5;parts.push("Tor exit node → +5 (anonymity only, not proof of abuse)");}
+ score=Math.min(100,score);
+ return {ip,score,hits:all,parts,
+  verdict:score>=70?"HIGH RISK — block at your firewall/WAF after verifying it is not your own/shared infra"
+   :score>=35?"SUSPICIOUS — investigate logs, consider rate-limit/block with expiry"
+   :score>0?"LOW-MEDIUM — listed once; monitor, do not auto-block shared infrastructure"
+   :"NOT LISTED in loaded feeds (capped lookup sets — absence is not proof of safety)"};}
+function phishingFeedMatch(text){
+ const intel=intelData(),domains=new Set((intel.phishing||{}).domains||[]);
+ if(!domains.size)return null;
+ const hosts=[...String(text||"").toLowerCase()
+  .matchAll(/(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g)].map(m=>m[1]);
+ for(const h of hosts){let d=h.replace(/^www\./,"");
+  while(d.includes(".")){if(domains.has(d))return {domain:d};
+   d=d.slice(d.indexOf(".")+1);}}
+ return null;}
+function intelLookup(raw){
+ const q=String(raw||"").trim();const intel=intelData();
+ if(!q)return {type:"empty"};
+ if(/^cve-\d{4}-\d{4,}$/i.test(q)){const id=q.toUpperCase();
+  const row=(intel.cve_watch||[]).find(r=>r.cve===id);
+  return {type:"cve",query:id,found:!!row,row:row||null,
+   note:row?"":"Not in loaded KEV/EPSS-top/NVD-recent sets. Check NVD directly for full history."};}
+ if(/^[a-f0-9]{32}$|^[a-f0-9]{40}$|^[a-f0-9]{64}$/i.test(q))
+  return {type:"hash",query:q.toLowerCase(),found:false,
+   note:"No hash feed is loaded (URLhaus/ThreatFox/MalwareBazaar now need an abuse.ch auth key), so hashes cannot be matched here."};
+ const urlish=q.replace(/^hxxps?:\/\//i,"https://");
+ let host=null;
+ const hm=urlish.match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]+@)?([^\/:?#]+)/i);
+ if(hm)host=hm[1];
+ const candidate=(host||q).toLowerCase().replace(/^www\./,"").replace(/\/.*$/,"");
+ if(ipToInt(candidate)!==null||ipv6ToBig(candidate)!==null){
+  const rep=ipReputation(candidate);
+  return {type:"ip",query:candidate,found:rep.hits.length>0,rep};}
+ if(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(candidate)){
+  const phish=phishingFeedMatch(candidate);
+  const breach=(intel.breaches&&intel.breaches.recent||[])
+   .find(b=>(b.domain||"").toLowerCase()===candidate);
+  return {type:"domain",query:candidate,found:!!(phish||breach),
+   phishing:phish,breach:breach||null,
+   defanged:defangUrl("https://"+candidate)};}
+ return {type:"unknown",query:q,
+  note:"Enter an IP, domain, URL, CVE id (CVE-YYYY-NNNN) or file hash."};}
+function cvePriorityRows(){
+ return [...(intelData().cve_watch||[])].map(r=>{
+  let rank=0;const why=[];
+  if(r.kev){rank+=50;why.push("KEV: actively exploited");}
+  if(r.epss!=null){rank+=Math.round(r.epss*40);
+   why.push("EPSS "+(r.epss*100).toFixed(1)+"% exploit probability");}
+  if(r.cvss!=null){rank+=Math.round(r.cvss);why.push("CVSS "+r.cvss);}
+  if(r.ransomware_use==="Known"){rank+=10;why.push("known ransomware use");}
+  return {...r,rank,why:why.join(" · ")||"recent CVE"};})
+  .sort((a,b)=>b.rank-a.rank);}
+function intelLoadSource(sourceId){
+ const intel=intelData();let values=[],label=sourceId;
+ const codeBySource={blocklist_de:"B",cins_army:"C",tor_exits:"T",ipsum:"I",
+  et_compromised:"E",binarydefense:"D",greensnow:"G"};
+ const cidrBySource={spamhaus_drop4:"S",spamhaus_drop6:"6",firehol_level1:"H"};
+ if(codeBySource[sourceId]){const code=codeBySource[sourceId];
+  values=Object.entries(intel.ip_index||{})
+   .filter(([,codes])=>codes.includes(code)).map(([ip])=>ip);}
+ else if(cidrBySource[sourceId]){const code=cidrBySource[sourceId];
+  values=(intel.cidr_index||[]).filter(([,c])=>c===code).map(([n])=>n);}
+ const reg=intelRegistry().find(r=>r.id===sourceId);
+ label=reg?reg.name:sourceId;
+ return {values:values.slice(0,5000),total:values.length,label};}
+function pageIntel(){
+ const u=S.ui,intel=intelData(),reg=intelRegistry(),t=LIVE.data.totals||{};
+ const lookupAvailable=!!(intel.ip_index&&Object.keys(intel.ip_index).length);
+ const r=u.intelResult;
+ const cves=cvePriorityRows().filter(x=>!u.cveQ
+  ||JSON.stringify(x).toLowerCase().includes(u.cveQ.toLowerCase()));
+ const breaches=((intel.breaches||{}).recent||[]).filter(b=>!u.breachQ
+  ||(b.name+" "+b.domain).toLowerCase().includes(u.breachQ.toLowerCase()));
+ const loadBtns=[["spamhaus_drop4","Spamhaus DROP"],["spamhaus_drop6","DROPv6"],
+  ["blocklist_de","blocklist.de"],["cins_army","CINS Army"],["ipsum","ipsum"],
+  ["et_compromised","ET compromised"],["firehol_level1","Firehol L1"],
+  ["binarydefense","Binary Defense"],["greensnow","GreenSnow"],
+  ["tor_exits","⚠️ Tor exits (anonymity, not malware)"]];
+ return head("THREAT INTEL","19 real public defensive feeds, refreshed hourly into this site. Lookups search the loaded data locally — nothing is scanned, probed or fetched. Phishing URLs are defanged and never clickable.")
+ +'<div class="row" style="align-items:stretch;margin-bottom:16px">'
+ +[["Sources live",(t.sources_live??reg.filter(x=>x.ok).length)+" / "+(t.sources_total??(reg.length||19)),"public feeds, hourly"],
+   ["Indicators loaded",num(t.indicators_loaded||Object.keys(intel.ip_index||{}).length),"capped lookup set (multi-source first)"],
+   ["Phishing domains",num(t.phishing_domains||0),"active links in Phishing.Database"],
+   ["Breaches added · 30d",num(t.breaches_30d||0),"Have I Been Pwned catalogue"]]
+  .map(([l,v,s])=>'<div class="panel" style="flex:1;min-width:150px;padding:12px"><div class="k-label"><span>'+l+'</span></div><div class="k-val" style="color:var(--cyan)">'+v+'</div><div class="k-sub">'+s+'</div></div>').join("")
+ +'</div>'
+ +(lookupAvailable?"":'<p class="small" style="border:1px solid var(--amber);padding:8px 10px;color:var(--amber)">⚠️ Full lookup sets are not in this copy ('+esc(LIVE.origin)+'). Open the hosted app / refresh to load data/live-attacks.json — registry, CVE, breach and news samples below still work.</p>')
+ +'<section class="panel"><h2>'+icon("search")+' Indicator lookup — IP / domain / URL / CVE / hash</h2>'
+ +'<div class="row"><input type="search" id="intelQ" placeholder="e.g. 45.155.204.10 · evil-login.example · CVE-2026-12345" value="'+esc(u.intelQ||"")+'" style="flex:1;min-width:220px" aria-label="Indicator to look up">'
+ +'<button class="btn primary" data-act="intel-lookup">Look up locally</button></div>'
+ +(r?'<div style="margin-top:14px">'+intelResultHTML(r)+'</div>':"")
+ +'<p class="dim small" style="margin-top:10px">Caps disclosed: IP lookup set holds the top '+num(Object.keys(intel.ip_index||{}).length)+' of '+num(intel.ip_index_total||0)+' aggregated IPs (multi-source first); phishing domain set holds '+num(((intel.phishing||{}).domains||[]).length)+' sampled of '+num((intel.phishing||{}).total_domains||0)+' domains. Not-listed ≠ safe.</p></section>'
+ +'<div class="grid g3" style="margin-top:16px;align-items:start">'
+ +'<section class="panel"><h2>'+icon("wall")+' Load feed into Blocklist</h2>'
+ +'<p class="muted small">One click adds the loaded subset (max 5,000) to your Blocklist with source tag + 7-day expiry. Rules still need the authorisation checkbox there. Verify shared-hosting/recycled IPs before applying.</p>'
+ +'<div class="row">'+loadBtns.map(([id,l])=>'<button class="btn sm" data-act="intel-load" data-id="'+id+'">'+esc(l)+'</button>').join("")+'</div>'
+ +(u.intelMsg?'<p class="small" style="margin-top:10px">'+esc(u.intelMsg)+'</p>':"")
+ +'<h3 style="margin:16px 0 8px">Export indicators</h3><div class="row">'
+ +'<button class="btn sm" data-act="intel-export" data-id="csv">CSV</button>'
+ +'<button class="btn sm" data-act="intel-export" data-id="json">JSON</button>'
+ +'<button class="btn sm" data-act="intel-export" data-id="stix">STIX-lite</button></div>'
+ +'<p class="dim small">Exports are formula-injection safe; phishing URLs stay defanged.</p></section>'
+ +'<section class="panel"><h2>'+icon("alert")+' CVE patch priority</h2>'
+ +'<input type="search" id="cveQ" placeholder="Filter CVE / vendor / product…" value="'+esc(u.cveQ||"")+'" style="width:100%" aria-label="Filter CVEs">'
+ +'<div class="row" style="margin:10px 0"><button class="btn sm primary" data-act="cve-filter">Filter</button>'
+ +'<button class="btn sm" data-act="cve-export">Export CSV</button></div>'
+ +'<div class="list">'+cves.slice(0,15).map(x=>'<div class="li"><div class="grow"><b class="mono">'+esc(x.cve)+'</b> '
+  +(x.kev?'<span class="pill r">KEV exploited</span>':"")
+  +(x.epss!=null?' <span class="pill a">EPSS '+(x.epss*100).toFixed(1)+'%</span>':"")
+  +(x.cvss!=null?' <span class="pill c">CVSS '+x.cvss+'</span>':"")
+  +'<div class="muted small">'+esc([x.vendor,x.product].filter(Boolean).join(" ")||x.summary||"")+'</div>'
+  +'<div class="dim small">Patch rank '+x.rank+' · '+esc(x.why)+'</div></div></div>').join("")
+ +'</div><p class="dim small">KEV = CISA actively-exploited · EPSS = FIRST exploit probability · CVSS = NVD severity. Patch KEV first.</p></section>'
+ +'<section class="panel"><h2>'+icon("users")+' Breach watch</h2>'
+ +'<input type="search" id="breachQ" placeholder="Search company / domain…" value="'+esc(u.breachQ||"")+'" style="width:100%" aria-label="Search breaches">'
+ +'<div class="row" style="margin:10px 0"><button class="btn sm primary" data-act="breach-filter">Search</button></div>'
+ +'<div class="list">'+breaches.slice(0,12).map(b=>'<div class="li"><div class="grow"><b>'+esc(b.name)+'</b>'
+  +'<div class="muted small mono">'+esc(b.domain||"no domain")+' · breach '+esc(b.breach_date)+' · added '+esc(b.added_date)+'</div>'
+  +'<div class="dim small">'+num(b.pwn_count||0)+' accounts · exposed: '+esc((b.data_classes||[]).join(", "))+'</div></div></div>').join("")
+ +'</div><p class="dim small">Data: <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a> (CC BY 4.0). Catalogue only — no email search is performed.</p></section>'
+ +'</div>'
+ +'<div class="grid" style="grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);align-items:start;margin-top:16px" id="intelGrid">'
+ +'<section class="panel"><h2>'+icon("globe")+' Advisories &amp; security news</h2>'
+ +'<p class="muted small">CERT-In publishes no machine-readable RSS, so headlines come from BleepingComputer + The Hacker News; check <a href="https://www.cert-in.org.in/" target="_blank" rel="noopener noreferrer">cert-in.org.in</a> advisories directly for India-specific alerts.</p>'
+ +'<div class="list">'+(intel.news||[]).slice(0,16).map(n=>'<div class="li"><div class="grow"><a href="'+esc(n.link)+'" target="_blank" rel="noopener noreferrer">'+esc(n.title)+'</a>'
+  +'<div class="dim small mono">'+esc(n.source)+' · '+esc(n.date)+'</div></div></div>').join("")
+ +'</div></section>'
+ +'<section class="panel"><h2>'+icon("file")+' Source registry — '+reg.filter(x=>x.ok).length+'/'+reg.length+' live</h2>'
+ +'<div class="list">'+reg.map(s=>'<div class="li"><span style="color:'+(s.ok?"var(--green)":"var(--amber)")+'">●</span><div class="grow"><b>'+esc(s.name)+'</b>'
+  +'<div class="dim small">'+esc(s.category)+' · '+num(s.count||0)+' records · fetched '+esc(String(s.fetched_at||"").slice(0,16).replace("T"," "))+' UTC'
+  +(s.cached?" · cached (Spamhaus 6h guard)":"")+(s.carried_over?" · last-good kept":"")
+  +(s.error?' · <span style="color:var(--amber)">'+esc(s.error)+'</span>':"")+'</div>'
+  +'<div class="dim small">'+esc(s.attribution)+' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">source</a></div></div></div>').join("")
+ +'</div><p class="dim small">Dropped honestly: abuse.ch SSLBL (deprecated Jan 2025, empty), URLhaus/ThreatFox/MalwareBazaar (auth key required), OpenPhish community (no-redistribution terms), DShield (non-commercial licence). Tor exits are anonymity infrastructure, not proof of malice.</p></section>'
+ +'</div><style>@media(max-width:980px){#intelGrid{grid-template-columns:1fr!important}}</style>';
+}
+function intelResultHTML(r){
+ if(r.type==="ip"){const rep=r.rep;
+  return '<div class="row" style="align-items:center;gap:16px">'+ring(rep.score,84)
+   +'<div><b class="mono" style="font-size:18px">'+esc(rep.ip)+'</b>'
+   +'<div class="muted small">'+esc(rep.verdict)+'</div>'
+   +rep.parts.map(p=>'<div class="dim small">• '+esc(p)+'</div>').join("")
+   +(rep.hits.length?rep.hits.map(h=>'<div class="small">⚠️ '+esc(h.source)+'</div>').join("")
+     :'<div class="small">No feed hits in loaded sets.</div>')
+   +(rep.score>0?'<button class="btn sm danger" data-act="intel-block" data-id="'+esc(rep.ip)+'" style="margin-top:8px">Add to Blocklist (7-day)</button>':"")
+   +'</div></div>';}
+ if(r.type==="domain")
+  return '<b class="mono">'+esc(r.defanged)+'</b>'
+   +(r.phishing?'<p style="color:var(--red)">🚨 Domain is in the Phishing.Database active set ('+esc(r.phishing.domain)+'). Do not visit, do not enter credentials. <button class="btn sm danger" data-act="intel-block" data-id="'+esc(r.query)+'">Add domain to Blocklist</button></p>'
+     :'<p class="muted small">Domain not in the loaded phishing-domain sample (capped set — not a safety guarantee).</p>')
+   +(r.breach?'<p class="small">⚠️ Breach catalogue: <b>'+esc(r.breach.name)+'</b> ('+esc(r.breach.breach_date)+', '+num(r.breach.pwn_count||0)+' accounts, exposed: '+esc((r.breach.data_classes||[]).join(", "))+'). Source: Have I Been Pwned.</p>':"");
+ if(r.type==="cve")
+  return r.found?'<b class="mono">'+esc(r.query)+'</b> '
+   +(r.row.kev?'<span class="pill r">KEV — actively exploited, patch first</span>':"")
+   +(r.row.epss!=null?' <span class="pill a">EPSS '+(r.row.epss*100).toFixed(1)+'%</span>':"")
+   +(r.row.cvss!=null?' <span class="pill c">CVSS '+r.row.cvss+'</span>':"")
+   +'<p class="muted small">'+esc([r.row.vendor,r.row.product].filter(Boolean).join(" ")||r.row.summary||"")+'</p>'
+   :'<b class="mono">'+esc(r.query)+'</b><p class="muted small">'+esc(r.note)+'</p>';
+ return '<p class="muted small">'+esc(r.note||"Nothing to show.")+'</p>';
+}
+function intelExport(kind){
+ const intel=intelData();
+ const rows=Object.entries(intel.ip_index||{}).slice(0,5000)
+  .map(([ip,codes])=>({indicator:ip,type:"ip",
+   sources:[...codes].map(c=>INTEL_SOURCE_NAMES[c]||c).join("; ")}));
+ const phish=((intel.phishing||{}).sample_defanged||[])
+  .map(u=>({indicator:u,type:"phishing-url-defanged",sources:"Phishing.Database"}));
+ const all=[...rows,...phish];
+ if(kind==="csv")download("aegis-indicators.csv",
+  "indicator,type,sources\n"+all.map(r=>[r.indicator,r.type,r.sources].map(csvCell).join(",")).join("\n"),"text/csv");
+ else if(kind==="json")download("aegis-indicators.json",
+  JSON.stringify({generated_at:new Date().toISOString(),
+   note:"Phishing URLs defanged. Verify before blocking.",indicators:all},null,1),"application/json");
+ else download("aegis-indicators-stix.json",JSON.stringify({type:"bundle",
+  id:"bundle--aegis-"+Date.now(),objects:all.map((r,i)=>({type:"indicator",
+   id:"indicator--aegis-"+i,name:r.indicator,indicator_types:["malicious-activity"],
+   pattern:r.type==="ip"?"[ipv4-addr:value = '"+r.indicator+"']":"[url:value = '"+r.indicator+"']",
+   description:r.sources}))},null,1),"application/json");
+ audit("Exported threat-intel indicators ("+kind+", "+all.length+" rows)");}
+
 const PAGE_FN={command:pageCommand,fraud:pageFraud,login:pageLogin,phishing:pagePhishing,logs:pageLogs,
  simulator:pageSimulator,incidents:pageIncidents,customers:pageCustomers,rules:pageRules,reports:pageReports,
- academy:pageAcademy,blocklist:pageBlocklist,settings:pageSettings};
+ academy:pageAcademy,blocklist:pageBlocklist,intel:pageIntel,settings:pageSettings};
 
 /* ---------- 17. Shell: sidebar, topbar, render ---------- */
 function renderSide(){
@@ -2692,7 +2940,14 @@ document.addEventListener("click",e=>{
   case "phish-clear":S.ui.phishInput="";S.ui.phishResult=null;render(true);break;
   case "phish-check":{const input=$("#phishInput").value.trim();
     if(!input){toast("Paste a message or URL first — or tap an example","crit");break;}
-    S.ui.phishInput=input;const r=PhishingEngine.analyse(input);S.ui.phishResult=r;
+    S.ui.phishInput=input;const r=PhishingEngine.analyse(input);
+    const feedHit=phishingFeedMatch(input);
+    if(feedHit){r.hits.unshift({label:"Known phishing domain (Phishing.Database feed)",
+     detail:"Domain "+feedHit.domain+" is in the hourly Phishing.Database active set. Do not visit or enter credentials.",points:45});
+     r.score=Math.min(100,r.score+45);
+     r.level=r.score>=60?"r":r.score>=30?"a":"g";
+     r.verdict=r.level==="r"?"Likely scam — do not click or pay":r.level==="a"?"Suspicious — verify via official app":"Low risk signals found";}
+    S.ui.phishResult=r;
     S.phishHistory.unshift({time:Date.now(),input,...r});S.phishHistory=S.phishHistory.slice(0,50);markUserData();
     audit("Phishing check scored "+r.score+"/100 ("+r.verdict+")");
     if(r.level==="r")addEvent("threat","Phishing checker flagged a likely scam ("+r.score+"/100)","r");
@@ -2839,6 +3094,39 @@ document.addEventListener("click",e=>{
   case "phish-clear-history":S.phishHistory=[];audit("Cleared phishing check history");toast("🧹 Phishing history cleared","ok");render(true);break;
   case "log-history-open":{const h=(S.logHistory||[])[+id];
     if(h){S.logResult=h.result;S.logName=h.name;S.ui.logFilter="All";render(true);}break;}
+  /* threat intel */
+  case "intel-lookup":{const q=$("#intelQ").value.trim();
+    S.ui.intelQ=q;S.ui.intelResult=intelLookup(q);
+    audit("Threat-intel lookup: "+q.slice(0,80)+" → "+S.ui.intelResult.type
+     +(S.ui.intelResult.found?" (found)":" (not listed)"));render(true);break;}
+  case "intel-block":{if(!guard("Analyst","edit the blocklist"))break;
+    const res=addBlockIndicators([{value:id,source:"Threat Intel lookup",
+     reason:"Flagged by hourly threat feeds — verify before applying rules",
+     severity:"High"}],{expiry:"7d"});
+    S.ui.intelMsg="Blocklist: added "+res.added+", merged "+res.merged+".";
+    audit("Threat-intel add to blocklist: "+id);
+    toast("⛔ "+esc(id)+" on the blocklist (7-day)","ok");render(true);break;}
+  case "intel-load":{if(!guard("Analyst","load feed indicators"))break;
+    const load=intelLoadSource(id);
+    if(!load.values.length){toast("No loaded indicators for "+esc(load.label)+" — refresh feeds first","crit");break;}
+    const res=addBlockIndicators(load.values.map(v=>({value:v,source:load.label,
+     reason:"Hourly threat feed — verify before applying rules (shared hosting / recycled IPs)",
+     severity:id==="tor_exits"?"Low":"Medium"})),{expiry:"7d"});
+    S.ui.intelMsg=load.label+": added "+res.added+", merged "+res.merged
+     +" of "+load.values.length+" loaded subset ("+load.total+" in lookup set).";
+    audit("Loaded feed into blocklist: "+load.label+" ("+res.added+" added)");
+    toast("⛔ "+res.added+" indicator(s) added from "+esc(load.label),"ok");
+    render(true);break;}
+  case "intel-export":if(guard("Analyst","export indicators")){intelExport(id);render(true);}break;
+  case "cve-filter":S.ui.cveQ=$("#cveQ").value.trim();render(true);break;
+  case "cve-export":{if(!guard("Analyst","export CVE list"))break;
+    const rows=cvePriorityRows();
+    download("aegis-cve-patch-priority.csv",
+     "cve,kev,epss,cvss,vendor,product,rank,why\n"
+     +rows.map(x=>[x.cve,x.kev?"yes":"",x.epss??"",x.cvss??"",x.vendor||"",
+       x.product||"",x.rank,x.why].map(csvCell).join(",")).join("\n"),"text/csv");
+    audit("Exported CVE patch priority CSV ("+rows.length+" rows)");break;}
+  case "breach-filter":S.ui.breachQ=$("#breachQ").value.trim();render(true);break;
   /* blocklist / firewall */
   case "bl-add":{if(!guard("Analyst","edit the blocklist"))break;
     const v=$("#blValue").value.trim();if(!v){toast("Enter an IP, CIDR or domain","crit");break;}
