@@ -158,28 +158,31 @@ def country_entry(code):
 def fetch_ransomware(now):
     """Claimed victims from ransomware.live (unverified leak-site claims)."""
     rows, errors = [], []
-    for key in ("ransomware_victims", "ransomware_attacks"):
-        try:
-            data = fetch_json(URLS[key])
-            if isinstance(data, dict):
-                data = data.get("data") or data.get("victims") or []
-            if not isinstance(data, list):
-                raise ValueError("unexpected shape: %s" % type(data).__name__)
-            rows.extend(r for r in data if isinstance(r, dict))
-        except Exception as exc:  # noqa: BLE001 - per-source isolation
-            errors.append("%s: %s" % (key, exc))
+    # Primary: bulk posts file — a consistent 14-day window every run.
+    # (The v2 API returns only the newest ~100 records, which made the
+    # 24h/7d totals jump depending on which endpoint answered.)
+    try:
+        data = fetch_json(URLS["ransomware_posts"])
+        if not isinstance(data, list):
+            raise ValueError("unexpected shape: %s" % type(data).__name__)
+        cutoff = now - timedelta(days=14)
+        rows = [r for r in data if isinstance(r, dict)
+                and (parse_date(r.get("discovered") or r.get("published"))
+                     or datetime.min.replace(tzinfo=timezone.utc)) >= cutoff]
+    except Exception as exc:  # noqa: BLE001 - per-source isolation
+        errors.append("ransomware_posts: %s" % exc)
     if not rows:
-        # Fallback: bulk posts file (all history; window-filtered below).
-        try:
-            data = fetch_json(URLS["ransomware_posts"])
-            if not isinstance(data, list):
-                raise ValueError("unexpected shape: %s" % type(data).__name__)
-            cutoff = now - timedelta(days=14)
-            rows = [r for r in data if isinstance(r, dict)
-                    and (parse_date(r.get("discovered") or r.get("published"))
-                         or datetime.min.replace(tzinfo=timezone.utc)) >= cutoff]
-        except Exception as exc:  # noqa: BLE001
-            errors.append("ransomware_posts: %s" % exc)
+        # Fallback: v2 API endpoints (newest records only).
+        for key in ("ransomware_victims", "ransomware_attacks"):
+            try:
+                data = fetch_json(URLS[key])
+                if isinstance(data, dict):
+                    data = data.get("data") or data.get("victims") or []
+                if not isinstance(data, list):
+                    raise ValueError("unexpected shape: %s" % type(data).__name__)
+                rows.extend(r for r in data if isinstance(r, dict))
+            except Exception as exc:  # noqa: BLE001
+                errors.append("%s: %s" % (key, exc))
     if not rows:
         raise RuntimeError("; ".join(errors) or "no rows returned")
 
