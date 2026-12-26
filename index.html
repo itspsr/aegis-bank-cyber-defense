@@ -181,6 +181,10 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 .login-setup{border:1px solid var(--mag);background:rgba(255,46,166,.07);padding:14px;margin-top:16px}
 .login-sep{display:flex;align-items:center;gap:12px;color:var(--dim);margin:18px 0 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
 .login-sep::before,.login-sep::after{content:"";flex:1;border-top:1px solid rgba(0,229,255,.2)}
+.login-tabs{display:flex;gap:8px;margin-top:18px}
+.login-tabs button{flex:1}
+.admin-badge{display:block;text-align:center;margin:14px auto 4px;padding:6px 14px;width:fit-content;border:1px solid var(--mag);color:var(--mag);letter-spacing:.28em;font-size:13px;font-weight:700;background:rgba(255,46,166,.08)}
+.login-link{display:inline-block;margin-top:12px;color:var(--cyan);font-size:14px}
 #demoWatermark{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
 #demoWatermark span{font-family:Orbitron;font-weight:900;font-size:clamp(54px,13vw,150px);letter-spacing:.18em;color:transparent;-webkit-text-stroke:2px rgba(255,179,0,.20);transform:rotate(-24deg);white-space:nowrap}
 body.demo-mode #topbar{border-bottom-color:var(--amber)}
@@ -2548,7 +2552,17 @@ const HI={"Command Center":"कमांड सेंटर","Fraud Detector":"�
 "Bank Cyber Defense Command Center":"बैंक साइबर डिफेंस कमांड सेंटर","My account":"मेरा अकाउंट",
 "Users":"यूज़र्स","Payments":"पेमेंट्स","Activity / browsing":"एक्टिविटी / ब्राउज़िंग","Website":"वेबसाइट",
 "Security":"सुरक्षा","Local users":"स्थानीय यूज़र्स","Active users":"सक्रिय यूज़र्स","Logins today":"आज के लॉगिन",
-"Payments (manual ledger)":"पेमेंट्स (मैनुअल लेज़र)"};
+"Payments (manual ledger)":"पेमेंट्स (मैनुअल लेज़र)",
+"ADMIN ACCESS":"एडमिन एक्सेस","Admin access only — demo and user login are on the normal page.":"केवल एडमिन एक्सेस — डेमो और यूज़र लॉगिन सामान्य पेज पर है।",
+"Back to normal login":"सामान्य लॉगिन पर वापस जाएँ","Admin? Use the admin URL":"एडमिन हैं? एडमिन URL इस्तेमाल करें",
+"Sign Up":"साइन अप","Create account":"अकाउंट बनाएँ","Username":"यूज़रनेम","Email (optional)":"ईमेल (वैकल्पिक)",
+"Display name (optional)":"डिस्प्ले नाम (वैकल्पिक)","Already have an account? Login":"पहले से अकाउंट है? लॉगिन करें",
+"New here? Create a free account":"नए हैं? मुफ़्त अकाउंट बनाएँ",
+"Account is stored in this browser only (no backend yet) — log in on the same device/browser.":"अकाउंट केवल इसी ब्राउज़र में सेव होता है (अभी backend नहीं) — उसी डिवाइस/ब्राउज़र से लॉगिन करें।",
+"Access denied":"एक्सेस अस्वीकृत","You are logged in as a non-admin user.":"आप non-admin यूज़र के रूप में लॉगिन हैं।",
+"Logout & switch to admin":"लॉगआउट करके एडमिन पर जाएँ","Continue to app":"ऐप पर जारी रखें",
+"Demo is pre-filled — just click Login to check the demo, or replace with your own ID/password.":"डेमो पहले से भरा है — डेमो देखने के लिए बस लॉगिन दबाएँ, या अपना ID/पासवर्ड डालें।",
+"Free account · core modules":"मुफ़्त अकाउंट · कोर मॉड्यूल","Username or email":"यूज़रनेम या ईमेल"};
 const t=s=>(S&&S.lang==="hi"&&HI[s])?HI[s]:s;
 function ensure20(){if(!S)return;
  if(!S.lang)S.lang="en";
@@ -3415,11 +3429,11 @@ PAGE_FN.command=()=>pageCommand()+indiaPanel();
 const AUTH_KEY="aegis-auth-v1",SESSION_TOKEN_KEY="aegis-session-token";
 const ADMIN_EMAIL="sirpratik8826@gmail.com";
 const DEMO_USER="demo",DEMO_PASS="demo123"; /* public by design, shown on login screen */
-const AEGIS_VERSION="2026.12.27 · login + admin";
+const AEGIS_VERSION="2026.12.27 · login routing + signup";
 const FREE_PAGES=["command","fraud","login","phishing","logs","incidents","reports","academy","settings"];
 const DEMO_PAGES=["command","fraud","login","phishing","logs","intel","tools","academy","reports"];
 const PRO_PAGES=PAGES.map(p=>p[0]).filter(p=>p!=="admin");
-let AUTH={store:null,session:null,workspaceSnapshot:null,loginMsg:""};
+let AUTH={store:null,session:null,workspaceSnapshot:null,loginMsg:"",entry:"normal",loginTab:"login"};
 function authDefaultStore(){return {v:1,admin:null,users:[],payments:[],activity:[],
  attempts:[],lockouts:{},sessions:[],settings:{sessionTimeoutMin:120}};}
 function authLoad(){try{const raw=localStorage.getItem(AUTH_KEY);
@@ -3494,9 +3508,13 @@ function exitDemoWorkspace(){const snap=AUTH.workspaceSnapshot;AUTH.workspaceSna
 function syncDemoChrome(){const demo=isDemo();
  document.body.classList.toggle("demo-mode",demo);
  const wm=$("#demoWatermark");if(wm)wm.style.display=demo?"flex":"none";}
+function clearEntryHash(){try{if(location.hash)history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
 function applySession(sess,fresh){AUTH.session=sess;AUTH.loginMsg="";
  if(sess.role==="Demo")enterDemoWorkspace();
- else{S.role=roleForSession(sess);if(!canAccessPage(S.page))S.page="command";}
+ else{S.role=roleForSession(sess);
+  if(AUTH.entry==="admin"&&sess.role==="Admin")S.page="admin";
+  else if(!canAccessPage(S.page))S.page="command";}
+ clearEntryHash();
  syncDemoChrome();
  hideLogin();render();
  if(fresh){trackActivity("login","Logged in as "+sess.username+" ("+sess.role+(sess.plan?" · "+sess.plan:"")+")");
@@ -3507,6 +3525,12 @@ function applySession(sess,fresh){AUTH.session=sess;AUTH.loginMsg="";
 async function attemptLogin(username,password,remember){
  authLoad();const uname=String(username||"").trim();
  const key=uname.toLowerCase();
+ if(AUTH.entry==="admin"&&key!==ADMIN_EMAIL){
+  recordAttempt(uname,false,"non-admin on admin URL");
+  return {ok:false,error:"This is the ADMIN access page — only the admin email can log in here. Demo/user login is on the normal page."};}
+ if(AUTH.entry!=="admin"&&key===ADMIN_EMAIL){
+  recordAttempt(uname,false,"admin on normal URL");
+  return {ok:false,error:"Admin login has its own URL: admin.html — please use that page."};}
  const locked=lockoutState(key);
  if(locked){const secs=Math.ceil((locked.lockedUntil-Date.now())/1000);
   recordAttempt(uname,false,"locked out");
@@ -3519,16 +3543,16 @@ async function attemptLogin(username,password,remember){
   identity={userKey:"demo",username:"demo",displayName:"Demo User",role:"Demo",plan:"Demo"};
  }else if(key===ADMIN_EMAIL){
   if(!AUTH.store.admin){recordAttempt(uname,false,"admin not set up");
-   return {ok:false,error:"Admin password is not set yet — set it in the first-run box below."};}
+   return {ok:false,error:"Admin password is not set yet — set it in the first-run box on this admin page."};}
   if(!(await verifyPassword(password,AUTH.store.admin))){
    registerFail(key);recordAttempt(uname,false,"wrong admin password");
    audit("Failed admin login attempt");
    return {ok:false,error:"Wrong admin password."};}
   identity={userKey:"admin",username:ADMIN_EMAIL,displayName:"Admin (Pratik)",role:"Admin",plan:"Admin"};
  }else{
-  const u=AUTH.store.users.find(x=>x.username.toLowerCase()===key);
+  const u=AUTH.store.users.find(x=>x.username.toLowerCase()===key||(x.email&&x.email.toLowerCase()===key));
   if(!u){registerFail(key);recordAttempt(uname,false,"unknown user");
-   return {ok:false,error:"No local user with that username in this browser."};}
+   return {ok:false,error:"No account with that username/email in this browser. New here? Use the Sign Up tab."};}
   if(u.disabled){recordAttempt(uname,false,"disabled");
    return {ok:false,error:"This account is disabled by the admin."};}
   if(u.expiry&&Date.parse(u.expiry)<Date.now()){recordAttempt(uname,false,"plan expired");
@@ -3556,13 +3580,45 @@ async function setupAdmin(password,confirm){
   displayName:"Admin (Pratik)",role:"Admin",plan:"Admin"},true);
  applySession(sess,true);
  return {ok:true};}
+async function signupUser(opts){
+ authLoad();opts=opts||{};
+ const username=String(opts.username||"").trim();
+ const email=String(opts.email||"").trim();
+ const displayName=String(opts.displayName||"").trim();
+ const password=String(opts.password||""),confirm=String(opts.confirm||"");
+ if(!/^[A-Za-z0-9._-]{3,32}$/.test(username))
+  return {ok:false,error:"Username must be 3–32 chars: letters, numbers, . _ -"};
+ if(username.toLowerCase()===DEMO_USER||username.toLowerCase()===ADMIN_EMAIL
+  ||email.toLowerCase()===ADMIN_EMAIL)
+  return {ok:false,error:"That username/email is reserved."};
+ if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  return {ok:false,error:"That email does not look valid (or leave it blank)."};
+ if(AUTH.store.users.some(x=>x.username.toLowerCase()===username.toLowerCase()))
+  return {ok:false,error:"Username already taken in this browser — log in instead."};
+ if(email&&AUTH.store.users.some(x=>x.email&&x.email.toLowerCase()===email.toLowerCase()))
+  return {ok:false,error:"That email already has an account in this browser — log in instead."};
+ if(password.length<8)return {ok:false,error:"Password must be at least 8 characters."};
+ if(password!==confirm)return {ok:false,error:"Passwords do not match."};
+ const rec=await hashPassword(password);
+ const user=Object.assign({id:"USR-"+Date.now().toString(36),username,
+  email:email||"",displayName:displayName||username,plan:"Free",expiry:"",
+  disabled:false,source:"signup",createdAt:Date.now(),lastLogin:Date.now()},rec);
+ AUTH.store.users.push(user);authSave();
+ audit("Self signup: "+username+" (Free, local browser account)");
+ recordAttempt(username,true,"signup");
+ const sess=newSession({userKey:user.id,username:user.username,
+  displayName:user.displayName,role:"User",plan:"Free"},true);
+ applySession(sess,true);
+ trackActivity("signup","Created free account via Sign Up");
+ return {ok:true,session:sess};}
 function logout(reason){AUTH.loginMsg="";if(!AUTH.session){syncDemoChrome();showLogin();return;}
- const who=AUTH.session.username,wasDemo=isDemo();
+ const who=AUTH.session.username,wasDemo=isDemo(),wasAdmin=isAdminUser();
  trackActivity("logout","Logged out"+(reason?" ("+reason+")":""));
  if(!wasDemo)audit("Logout: "+who+(reason?" ("+reason+")":""));
  AUTH.store.sessions=AUTH.store.sessions.filter(x=>x.id!==AUTH.session.id);authSave();
  try{localStorage.removeItem(SESSION_TOKEN_KEY);sessionStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
  AUTH.session=null;AUTH.loginMsg="";syncDemoChrome();
+ AUTH.entry=wasAdmin?"admin":"normal";AUTH.loginTab="login";clearEntryHash();
  if(wasDemo)exitDemoWorkspace();
  S.role="Viewer";S.page="command";unlockApp();render();showLogin();
  if(reason)toast("🔒 "+esc(reason),"crit");}
@@ -3589,52 +3645,114 @@ function showLogin(){AUTH.loginMsg="";syncDemoChrome();renderLogin();const el=$(
  if(el)el.classList.add("open");}
 function hideLogin(){const el=$("#loginScreen");if(el)el.classList.remove("open");}
 function renderLogin(){authLoad();const box=$("#loginCard");if(!box)return;
- const setup=!AUTH.store.admin;
- box.innerHTML='<div class="boot-logo" style="font-size:44px">AEGIS</div>'
- +'<div class="boot-sub">'+esc(t("Bank Cyber Defense Command Center"))+'</div>'
- +'<div class="login-demo"><b>🎮 '+esc(t("Demo login"))+'</b>'
- +'<div class="mono" style="margin:6px 0">username: <b>demo</b> &nbsp;·&nbsp; password: <b>demo123</b></div>'
- +'<p class="dim small" style="margin:4px 0 10px">'+esc(t("Demo sees read-only demo data only. No imports, exports, settings or admin panel."))+'</p>'
- +'<button class="btn primary" id="demoLoginBtn" style="width:100%">▶ '+esc(t("Login as Demo"))+'</button></div>'
- +'<div class="login-sep"><span>'+esc(t("Admin / local user"))+'</span></div>'
- +'<label>'+esc(t("Username or admin email"))+'<input type="text" id="loginUser" autocomplete="username" value="'+ADMIN_EMAIL+'" placeholder="demo / username / '+ADMIN_EMAIL+'" style="width:100%"></label>'
- +'<label style="margin-top:10px">'+esc(t("Password"))
- +'<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="password" id="loginPass" autocomplete="current-password" style="flex:1;min-width:0">'
- +'<button class="btn sm ghost" id="loginShow" type="button" aria-label="Show or hide password">👁</button></span></label>'
- +'<p id="capsHint" class="small" style="color:var(--amber);min-height:18px;margin:4px 0"></p>'
- +'<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="loginRemember" style="width:18px;height:18px;accent-color:var(--cyan)"> '
- +esc(t("Remember me"))+' <span class="dim small">('+esc(t("session survives reload until timeout"))+')</span></label>'
- +'<p id="loginMsg" class="small" style="color:var(--red);min-height:20px;margin:6px 0">'+esc(AUTH.loginMsg||"")+'</p>'
- +'<button class="btn primary" id="loginBtn" style="width:100%">🔐 '+esc(t("Login"))+'</button>'
- +(setup?'<div class="login-setup"><b>👑 '+esc(t("First run — set admin password"))+'</b>'
-   +'<p class="dim small" style="margin:6px 0">'+esc(t("Admin email"))+': <span class="mono">'+ADMIN_EMAIL+'</span><br>'
-   +esc(t("No preset password exists in this public code. Choose 10+ characters; only a salted PBKDF2 hash is stored in this browser."))+'</p>'
-   +'<label>'+esc(t("New admin password"))+'<input type="password" id="setupPass" autocomplete="new-password" style="width:100%"></label>'
-   +'<label style="margin-top:8px">'+esc(t("Confirm password"))+'<input type="password" id="setupPass2" autocomplete="new-password" style="width:100%"></label>'
-   +'<button class="btn primary" id="setupBtn" style="width:100%;margin-top:12px">👑 '+esc(t("Set admin password & enter"))+'</button></div>'
-  :'<button class="btn ghost sm" id="forgotAdmin" style="margin-top:10px">'+esc(t("Forgot admin password? Local reset…"))+'</button>')
- +'<p class="dim small" style="margin-top:14px;line-height:1.5">'
- +esc(t("Local accounts only: users, sessions, activity and payments are stored in this browser (no backend). Real multi-user accounts and payment gateways need a backend such as Supabase/Firebase."))+'</p>'
- +'<div class="row" style="justify-content:center;margin-top:8px">'
- +'<button class="btn sm '+(S.lang!=="hi"?"primary":"ghost")+'" id="loginLangEn">English</button>'
- +'<button class="btn sm '+(S.lang==="hi"?"primary":"ghost")+'" id="loginLangHi">हिन्दी</button></div>';
+ const adminEntry=AUTH.entry==="admin",setup=!AUTH.store.admin;
+ const denied=adminEntry&&AUTH.session&&!isAdminUser();
+ const langRow='<div class="row" style="justify-content:center;margin-top:8px">'
+  +'<button class="btn sm '+(S.lang!=="hi"?"primary":"ghost")+'" id="loginLangEn">English</button>'
+  +'<button class="btn sm '+(S.lang==="hi"?"primary":"ghost")+'" id="loginLangHi">हिन्दी</button></div>';
+ const localNote='<p class="dim small" style="margin-top:14px;line-height:1.5">'
+  +esc(t("Local accounts only: users, sessions, activity and payments are stored in this browser (no backend). Real multi-user accounts and payment gateways need a backend such as Supabase/Firebase."))+'</p>';
+ const passField=(id,val,ac)=>'<label style="margin-top:10px">'+esc(t("Password"))
+  +'<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="password" id="'+id+'" autocomplete="'+ac+'" value="'+esc(val||"")+'" style="flex:1;min-width:0">'
+  +'<button class="btn sm ghost" id="loginShow" type="button" aria-label="Show or hide password">👁</button></span></label>'
+  +'<p id="capsHint" class="small" style="color:var(--amber);min-height:18px;margin:4px 0"></p>';
+ const rememberRow='<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="loginRemember" style="width:18px;height:18px;accent-color:var(--cyan)"> '
+  +esc(t("Remember me"))+' <span class="dim small">('+esc(t("session survives reload until timeout"))+')</span></label>';
+ const msgRow='<p id="loginMsg" class="small" style="color:var(--red);min-height:20px;margin:6px 0">'+esc(AUTH.loginMsg||"")+'</p>';
+ let html='<div class="boot-logo" style="font-size:44px">AEGIS</div>'
+  +'<div class="boot-sub">'+esc(t("Bank Cyber Defense Command Center"))+'</div>';
+ if(denied){
+  html+='<span class="admin-badge">👑 '+esc(t("ADMIN ACCESS"))+'</span>'
+   +'<div class="login-setup"><b>⛔ '+esc(t("Access denied"))+'</b>'
+   +'<p class="dim small" style="margin:6px 0">'+esc(t("You are logged in as a non-admin user."))
+   +' <span class="mono">'+esc(AUTH.session.username)+'</span></p>'
+   +'<button class="btn primary" id="deniedLogout" style="width:100%">🔐 '+esc(t("Logout & switch to admin"))+'</button>'
+   +'<button class="btn ghost" id="deniedContinue" style="width:100%;margin-top:8px">▶ '+esc(t("Continue to app"))+'</button></div>'
+   +localNote+langRow;
+ }else if(adminEntry){
+  html+='<span class="admin-badge">👑 '+esc(t("ADMIN ACCESS"))+'</span>'
+   +'<p class="dim small" style="text-align:center;margin:6px 0 0">'+esc(t("Admin access only — demo and user login are on the normal page."))+'</p>'
+   +'<div style="margin-top:16px"><label>'+esc(t("Admin email"))
+   +'<input type="text" id="loginUser" autocomplete="username" value="'+ADMIN_EMAIL+'" style="width:100%"></label>'
+   +passField("loginPass","","current-password")+rememberRow+msgRow
+   +'<button class="btn primary" id="loginBtn" style="width:100%">👑 '+esc(t("Login"))+'</button></div>'
+   +(setup?'<div class="login-setup"><b>👑 '+esc(t("First run — set admin password"))+'</b>'
+     +'<p class="dim small" style="margin:6px 0">'+esc(t("Admin email"))+': <span class="mono">'+ADMIN_EMAIL+'</span><br>'
+     +esc(t("No preset password exists in this public code. Choose 10+ characters; only a salted PBKDF2 hash is stored in this browser."))+'</p>'
+     +'<label>'+esc(t("New admin password"))+'<input type="password" id="setupPass" autocomplete="new-password" style="width:100%"></label>'
+     +'<label style="margin-top:8px">'+esc(t("Confirm password"))+'<input type="password" id="setupPass2" autocomplete="new-password" style="width:100%"></label>'
+     +'<button class="btn primary" id="setupBtn" style="width:100%;margin-top:12px">👑 '+esc(t("Set admin password & enter"))+'</button></div>'
+    :'<button class="btn ghost sm" id="forgotAdmin" style="margin-top:10px">'+esc(t("Forgot admin password? Local reset…"))+'</button>')
+   +'<br><a class="login-link" href="index.html" id="normalLoginLink">← '+esc(t("Back to normal login"))+'</a>'
+   +localNote+langRow;
+ }else{
+  const tab=AUTH.loginTab==="signup"?"signup":"login";
+  html+='<div class="login-tabs" role="tablist">'
+   +'<button class="btn '+(tab==="login"?"primary":"ghost")+'" id="tabLogin" role="tab">🔐 '+esc(t("Login"))+'</button>'
+   +'<button class="btn '+(tab==="signup"?"primary":"ghost")+'" id="tabSignup" role="tab">✨ '+esc(t("Sign Up"))+'</button></div>';
+  if(tab==="signup"){
+   html+='<p class="dim small" style="margin:12px 0 0">'+esc(t("New here? Create a free account"))
+    +' · '+esc(t("Free account · core modules"))+'</p>'
+    +'<label style="margin-top:10px;display:block">'+esc(t("Username"))
+    +'<input type="text" id="suUser" autocomplete="username" placeholder="e.g. rahul" style="width:100%"></label>'
+    +'<label style="margin-top:10px;display:block">'+esc(t("Display name (optional)"))
+    +'<input type="text" id="suName" autocomplete="name" style="width:100%"></label>'
+    +'<label style="margin-top:10px;display:block">'+esc(t("Email (optional)"))
+    +'<input type="text" id="suEmail" autocomplete="email" style="width:100%"></label>'
+    +passField("suPass","","new-password")
+    +'<label style="display:block">'+esc(t("Confirm password"))
+    +'<input type="password" id="suPass2" autocomplete="new-password" style="width:100%"></label>'
+    +msgRow
+    +'<button class="btn primary" id="suBtn" style="width:100%">✨ '+esc(t("Create account"))+'</button>'
+    +'<p class="dim small" style="margin-top:10px;line-height:1.5">⚠️ '
+    +esc(t("Account is stored in this browser only (no backend yet) — log in on the same device/browser."))+'</p>';
+  }else{
+   html+='<div class="login-demo"><b>🎮 '+esc(t("Demo login"))+'</b>'
+    +'<div class="mono" style="margin:6px 0">username: <b>demo</b> &nbsp;·&nbsp; password: <b>demo123</b></div>'
+    +'<p class="dim small" style="margin:4px 0 10px">'+esc(t("Demo sees read-only demo data only. No imports, exports, settings or admin panel."))+'</p>'
+    +'<button class="btn primary" id="demoLoginBtn" style="width:100%">▶ '+esc(t("Login as Demo"))+'</button></div>'
+    +'<div class="login-sep"><span>'+esc(t("Login"))+'</span></div>'
+    +'<p class="dim small" style="margin:0 0 8px">'+esc(t("Demo is pre-filled — just click Login to check the demo, or replace with your own ID/password."))+'</p>'
+    +'<label>'+esc(t("Username or email"))
+    +'<input type="text" id="loginUser" autocomplete="username" value="demo" placeholder="demo / username / email" style="width:100%"></label>'
+    +passField("loginPass","demo123","current-password")+rememberRow+msgRow
+    +'<button class="btn primary" id="loginBtn" style="width:100%">🔐 '+esc(t("Login"))+'</button>';
+  }
+  html+='<br><a class="login-link" href="admin.html">👑 '+esc(t("Admin? Use the admin URL"))+'</a>'
+   +localNote+langRow;
+ }
+ box.innerHTML=html;
  const msg=m=>{AUTH.loginMsg=m;const el=$("#loginMsg");if(el)el.textContent=m;
   const card=$("#loginCard");if(card){card.classList.remove("shake");void card.offsetWidth;
    card.classList.add("shake");}};
- const doLogin=async()=>{const btn=$("#loginBtn");btn.disabled=true;
+ const passEl=$("#loginPass")||$("#suPass");
+ if(passEl){
+  passEl.addEventListener("keyup",e=>{const caps=e.getModifierState&&e.getModifierState("CapsLock");
+   const h=$("#capsHint");if(h)h.textContent=caps?"⚠️ Caps Lock is ON":"";});
+  const show=$("#loginShow");
+  if(show)show.onclick=()=>{passEl.type=passEl.type==="password"?"text":"password";passEl.focus();};}
+ const doLogin=async()=>{const btn=$("#loginBtn");if(btn)btn.disabled=true;
   const r=await attemptLogin($("#loginUser").value,$("#loginPass").value,$("#loginRemember").checked)
    .catch(e=>({ok:false,error:e.message}));
-  btn.disabled=false;if(!r.ok)msg(r.error);};
- $("#loginBtn").onclick=doLogin;
- $("#loginPass").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
- $("#loginUser").addEventListener("keydown",e=>{if(e.key==="Enter")$("#loginPass").focus();});
- $("#loginPass").addEventListener("keyup",e=>{const caps=e.getModifierState&&e.getModifierState("CapsLock");
-  $("#capsHint").textContent=caps?"⚠️ Caps Lock is ON":"";});
- $("#loginShow").onclick=()=>{const p=$("#loginPass");
-  p.type=p.type==="password"?"text":"password";p.focus();};
- $("#demoLoginBtn").onclick=async()=>{$("#loginUser").value="demo";$("#loginPass").value="demo123";
+  if(btn)btn.disabled=false;if(!r.ok)msg(r.error);};
+ const lb=$("#loginBtn");if(lb)lb.onclick=doLogin;
+ if($("#loginPass"))$("#loginPass").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
+ if($("#loginUser"))$("#loginUser").addEventListener("keydown",e=>{if(e.key==="Enter")$("#loginPass").focus();});
+ const db=$("#demoLoginBtn");
+ if(db)db.onclick=async()=>{$("#loginUser").value="demo";$("#loginPass").value="demo123";
   const r=await attemptLogin("demo","demo123",false).catch(e=>({ok:false,error:e.message}));
   if(!r.ok)msg(r.error);};
+ const tl=$("#tabLogin"),ts=$("#tabSignup");
+ if(tl)tl.onclick=()=>{AUTH.loginTab="login";AUTH.loginMsg="";renderLogin();};
+ if(ts)ts.onclick=()=>{AUTH.loginTab="signup";AUTH.loginMsg="";renderLogin();};
+ const su=$("#suBtn");
+ if(su){const doSignup=async()=>{su.disabled=true;
+   const r=await signupUser({username:$("#suUser").value,displayName:$("#suName").value,
+    email:$("#suEmail").value,password:$("#suPass").value,confirm:$("#suPass2").value})
+    .catch(e=>({ok:false,error:e.message}));
+   su.disabled=false;if(!r.ok)msg(r.error);};
+  su.onclick=doSignup;
+  $("#suPass2").addEventListener("keydown",e=>{if(e.key==="Enter")doSignup();});}
  const sb=$("#setupBtn");
  if(sb)sb.onclick=async()=>{sb.disabled=true;
   const r=await setupAdmin($("#setupPass").value,$("#setupPass2").value)
@@ -3647,10 +3765,29 @@ function renderLogin(){authLoad();const box=$("#loginCard");if(!box)return;
   audit("Local accounts reset via Forgot admin password (accounts/activity cleared)");
   AUTH.loginMsg="Local accounts cleared. Set a new admin password below.";
   renderLogin();};
+ const nl=$("#normalLoginLink");
+ if(nl)nl.onclick=e=>{e.preventDefault();AUTH.entry="normal";AUTH.loginTab="login";
+  AUTH.loginMsg="";try{sessionStorage.removeItem("aegis-entry");}catch(err){}
+  clearEntryHash();renderLogin();};
+ const dl=$("#deniedLogout");
+ if(dl)dl.onclick=()=>{logout();AUTH.entry="admin";AUTH.loginMsg="";showLogin();};
+ const dc=$("#deniedContinue");
+ if(dc)dc.onclick=()=>{AUTH.entry="normal";clearEntryHash();hideLogin();render();};
  $("#loginLangEn").onclick=()=>{S.lang="en";renderLogin();renderTop();renderSide();};
  $("#loginLangHi").onclick=()=>{S.lang="hi";renderLogin();renderTop();renderSide();};}
-function authInit(){authLoad();
- if(!restoreSession())showLogin();
+function detectEntry(){let flag="";
+ try{flag=sessionStorage.getItem("aegis-entry")||"";
+  sessionStorage.removeItem("aegis-entry");}catch(e){}
+ AUTH.entry=(location.hash==="#/admin"||flag==="admin")?"admin":"normal";}
+function authInit(){authLoad();detectEntry();
+ const restored=restoreSession();
+ if(AUTH.entry==="admin"&&AUTH.session&&!isAdminUser())showLogin();
+ else if(!restored)showLogin();
+ window.addEventListener("hashchange",()=>{
+  if(location.hash!=="#/admin")return;
+  AUTH.entry="admin";
+  if(AUTH.session&&isAdminUser()){S.page="admin";clearEntryHash();hideLogin();render();}
+  else showLogin();});
  setInterval(checkSessionExpiry,30000);}
 /* Export/download gate: demo and Free plan cannot export (handler-level,
    not just hidden buttons). Admin + Pro can. */
@@ -3729,7 +3866,9 @@ function pageAdmin(){if(!isAdminUser())
  +(AUTH.store.users.length?'<div class="list" style="margin-top:14px">'
    +AUTH.store.users.map(x=>'<div class="li"><div class="grow"><b>'+esc(x.displayName||x.username)
     +'</b> <span class="dim mono">'+esc(x.username)+'</span> '
-    +'<span class="pill '+(x.plan==="Pro"?"m":"c")+'">'+esc(x.plan)+'</span>'
+    +'<span class="pill '+(x.plan==="Pro"?"m":"c")+'">'+esc(x.plan)+'</span> '
+    +'<span class="pill '+(x.source==="signup"?"g":"a")+'">'+(x.source==="signup"?"self signup":"admin-created")+'</span>'
+    +(x.email?' <span class="dim small mono">'+esc(x.email)+'</span>':"")
     +(x.disabled?' <span class="pill r">disabled</span>':"")
     +(x.expiry&&Date.parse(x.expiry)<Date.now()?' <span class="pill a">expired</span>':"")
     +'<div class="dim small">Created '+dateFmt(x.createdAt)+' · Last login '
@@ -3848,7 +3987,7 @@ function handleAdmin(act,id,el){const val=s=>{const n=$(s);return n?n.value:"";}
    hashPassword(pass).then(rec=>{
     AUTH.store.users.push(Object.assign({id:"USR-"+Date.now().toString(36),
      username,displayName:name||username,plan:plan==="Pro"?"Pro":"Free",
-     expiry:expiry||"",disabled:false,createdAt:Date.now(),lastLogin:null},rec));
+     expiry:expiry||"",disabled:false,source:"admin",email:"",createdAt:Date.now(),lastLogin:null},rec));
     authSave();audit("Admin created local user "+username+" ("+plan+")");
     trackActivity("admin","Created user "+username+" ("+plan+")");
     toast("✅ User created: <b>"+esc(username)+"</b> ("+esc(plan)+")","ok");render(true);});

@@ -13,7 +13,7 @@
  */
 'use strict';
 
-const VERSION = 'v2'; /* login + admin shell */
+const VERSION = 'v3'; /* login routing: admin.html + signup shell */
 const SHELL_CACHE = 'aegis-shell-' + VERSION;
 const DATA_CACHE = 'aegis-data-' + VERSION;
 const CURRENT_CACHES = [SHELL_CACHE, DATA_CACHE];
@@ -21,6 +21,7 @@ const CURRENT_CACHES = [SHELL_CACHE, DATA_CACHE];
 const SHELL_ASSETS = [
   './',
   'index.html',
+  'admin.html',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

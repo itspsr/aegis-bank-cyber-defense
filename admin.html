@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>AEGIS — Admin Access</title>
+<style>
+  body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(900px 600px at 50% -10%,rgba(255,46,166,.14),transparent 60%),
+    radial-gradient(700px 500px at 90% 110%,rgba(0,229,255,.12),transparent 60%),#01030a;
+    color:#d7f6ff;font-family:system-ui,sans-serif;text-align:center;padding:20px}
+  .logo{font-size:44px;letter-spacing:.35em;font-weight:800;color:#00e5ff;
+    text-shadow:0 0 24px rgba(0,229,255,.7)}
+  .badge{display:inline-block;margin:16px 0 8px;padding:6px 16px;border:1px solid #ff2ea6;
+    color:#ff2ea6;letter-spacing:.28em;font-weight:700;background:rgba(255,46,166,.08)}
+  p{color:#8fb8c9} a{color:#00e5ff}
+</style>
+<script>
+  /* AEGIS admin entry point. This page is NOT a copy of the app:
+     it only flags admin entry and redirects to the app's admin
+     login (index.html#/admin), where only the admin email can
+     sign in. Bookmark this URL for admin access. */
+  try { sessionStorage.setItem('aegis-entry', 'admin'); } catch (e) {}
+  location.replace('index.html#/admin');
+</script>
+</head>
+<body>
+  <main>
+    <div class="logo">AEGIS</div>
+    <div><span class="badge">👑 ADMIN ACCESS</span></div>
+    <p>Opening admin login…</p>
+    <noscript><p>JavaScript is off. <a href="index.html#/admin">Continue to admin login</a></p></noscript>
+    <p><a href="index.html">← Normal user / demo login</a></p>
+  </main>
+</body>
+</html>
