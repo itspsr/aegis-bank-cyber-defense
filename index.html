@@ -3285,7 +3285,10 @@ function langPwaPanel(){ensure20();
   '<p class="muted small">AEGIS is a PWA: install it on phone/desktop, and the app shell + last '
   +'live-attack data work offline (service worker, network-first for feed data with cache fallback). '
   +'Status: '+(standalone?"running as installed app ✓":(navigator.onLine?"online — use your browser’s “Install app / Add to Home screen”":"offline — showing cached shell/data"))
-  +'</p><div class="row"><button class="btn primary" data-act="pwa-install">'+t("Install app")+'</button></div>');}
+  +'</p><p class="muted small">Run on your computer (Windows / macOS / Linux): use this live site, install it as an app, '
+  +'or download the repo ZIP and run <b>run-windows.bat</b> / <b>run-mac-linux.sh</b> / Docker. '
+  +'Full guide: <a href="https://github.com/itspsr/aegis-bank-cyber-defense#-run-on-windows--macos--linux" target="_blank" rel="noopener noreferrer">README — Run on Windows / macOS / Linux</a>.</p>'
+  +'<div class="row"><button class="btn primary" data-act="pwa-install">'+t("Install app")+'</button></div>');}
 
 /* SOC Tools page (new module) */
 function pageTools(){ensure20();

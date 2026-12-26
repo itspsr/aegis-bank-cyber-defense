@@ -1,0 +1,12 @@
+# AEGIS – optional Docker run method (Windows / macOS / Linux).
+# Usage:  docker compose up --build
+# Then open http://localhost:8080  (admin: http://localhost:8080/admin.html)
+# Stop with Ctrl+C, then:  docker compose down
+services:
+  aegis:
+    build: .
+    image: aegis-bank-cyber-defense
+    container_name: aegis
+    ports:
+      - "8080:80"
+    restart: unless-stopped

@@ -129,17 +129,48 @@ AEGIS is defensive and local-only; see [SECURITY.md](SECURITY.md) for reporting 
 - **Encrypted backup:** AES-GCM-256 + PBKDF2-HMAC-SHA256 (210,000 iterations) passphrase encryption for exported workspaces — this is the real protection for exported data. The passphrase is never stored; lose it and the backup is unrecoverable. Plain backup remains available with a warning label.
 - **Firewall rule safety:** rules are generated only from strictly validated IP/CIDR/domain indicators; private/reserved/loopback and very broad ranges are flagged and excluded unless you explicitly override per entry; allowlisted (never-block) indicators are always excluded and shown as conflicts; free-text is control-stripped so it cannot inject shell/PowerShell/nginx lines; copy/download requires ticking *“I own or am authorised to administer the target server”*. AEGIS never connects to or changes any server — including any bank's.
 
-## 🚀 Run it
+## 💻 Run on Windows / macOS / Linux
 
-No build step, no backend:
+AEGIS is a static web app (HTML/CSS/JS, no build step, no backend), so **every tool runs the same on Windows, macOS and Linux** — and on phones. Four ways, easiest first:
+
+### 1. Live website — zero install (recommended)
+
+Open **https://itspsr.github.io/aegis-bank-cyber-defense/** in any modern browser (Chrome, Edge, Firefox, Safari). All 16 modules work, and the threat feeds refresh hourly on the hosted site. Admin login: https://itspsr.github.io/aegis-bank-cyber-defense/admin.html
+
+### 2. Install as an app (PWA) — own window, offline shell
+
+- **Windows / macOS / Linux (Chrome or Edge):** open the live site → click the **Install** icon in the address bar (or browser menu → *Install app / Save and share → Install page as app*). AEGIS gets its own window and desktop/Start-menu icon.
+- **macOS (Safari):** open the live site → **File → Add to Dock**.
+- **iPhone / Android:** open the live site → Share/menu → **Add to Home Screen**.
+
+The installed app keeps the app shell + last feed data available offline (service worker); fresh feed data needs internet.
+
+### 3. Download and run locally (ZIP + one script)
+
+1. On GitHub: **Code → Download ZIP**, then unzip anywhere.
+2. Run the script for your system (needs free **Python 3** — [python.org](https://www.python.org/downloads/) or Microsoft Store; it only serves the files locally):
+   - **Windows:** double-click **`run-windows.bat`**
+   - **macOS / Linux:** double-click **`run-mac-linux.sh`**, or in a terminal: `./run-mac-linux.sh`
+3. Your browser opens **http://localhost:8080** (admin: http://localhost:8080/admin.html). Keep the script window open; press `Ctrl+C` to stop.
+
+Local-copy notes: the ZIP includes a snapshot of the threat-feed data (`data/live-attacks.json`). The **hourly auto-update happens only on the hosted site** — a local copy's feed data refreshes when you re-download the ZIP, or by running `python3 tools/update_attacks.py` yourself. Accounts, imports and settings are stored per browser (localStorage), so a local copy and the live site have separate logins/data.
+
+### 4. Docker (optional)
+
+With [Docker](https://www.docker.com/products/docker-desktop/) installed, from the unzipped/cloned folder:
 
 ```bash
-open index.html
-# or
-python3 -m http.server 8000   # then http://localhost:8000
+docker compose up --build
+# then http://localhost:8080  (admin: /admin.html)
 ```
 
-Or use the [live app](https://itspsr.github.io/aegis-bank-cyber-defense/).
+Stop with `Ctrl+C`, then `docker compose down`. (Tiny `Dockerfile` + `docker-compose.yml`, nginx:alpine serving the static files on port 8080.)
+
+### Honest notes
+
+- **Don't just double-click `index.html`:** opening via `file://` partially works, but the service worker/PWA install and the live-feed fetch need `http://localhost` or `https` — use method 1, 3 or 4 for the full app.
+- **Internet needed for:** fresh threat feeds, Google Fonts, the Password Breach Checker (hash-prefix lookup) and the Domain Security Checker (DNS lookup). Everything else — fraud detector, phishing/UPI/header checkers, log analyzer, blocklist, ML model, reports — runs fully locally in your browser.
+- **No native `.exe` / `.dmg` / AppImage yet.** The PWA install (method 2) is the app-like option today; Tauri/Electron packaging is a possible future phase, not a current download.
 
 ## ⚠️ Important limits — read before use
 
