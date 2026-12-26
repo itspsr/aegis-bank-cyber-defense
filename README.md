@@ -53,7 +53,7 @@ The Attack Simulator remains the **only** synthetic-event source, clearly labell
 
 ## 🚀 Top-20 upgrade (India + SOC Tools + ML + PWA)
 
-Fifteen modules now (new: **SOC Tools**), all real/workable, no dead buttons:
+Fifteen modules in that upgrade (new: **SOC Tools**); login/admin later added a 16th (**Admin Panel**), all real/workable, no dead buttons:
 
 1. **India Threat Panel** (Command + Threat Intel) — India claimed victims, phishing domains impersonating Indian bank/UPI brands (keyword match on the loaded sample, defanged, cap disclosed), CERT-In / 1930 / cybercrime.gov.in actions.
 2. **Brand Watchlist** — fuzzy/typosquat matching of your brand against the phishing-domain sample, rechecked hourly, alerts on new look-alikes.
@@ -75,6 +75,17 @@ Fifteen modules now (new: **SOC Tools**), all real/workable, no dead buttons:
 18. **SOC Daily Briefing** — one-click Markdown briefing (feeds, India, patch-first CVEs, incidents, alerts), copy/download/print.
 19. **MITRE ATT&CK Mapping** — incidents + simulator scenarios mapped to 10 techniques with a coverage grid and drill-down.
 20. **PWA + Offline** — `manifest.webmanifest` + `sw.js` + icons; installable, app shell cached, feed data network-first with cache fallback, offline/online toasts.
+
+## 🔐 Login, roles & Admin Panel (local accounts)
+
+A futuristic login screen now gates the app (animated radar/hex grid, glass card, caps-lock hint, show/hide password, error shake, lockout after 5 failed attempts with escalating 30s → 2min → 10min delays):
+
+- **Demo login (shown on screen):** username `demo` / password `demo123`, one-click **Login as Demo**. Demo is **read-only demo data only**: DEMO MODE badge + watermark, ULB sample + threat-feed view, lookups/checkers allowed — but **no imports, exports/downloads, settings changes, blocklist rule copy/download, backup/restore, or Admin Panel**, enforced in the action handlers (not just hidden buttons). Demo actions never persist into the admin workspace (separate in-memory workspace, saves blocked), and the demo session auto-logs-out after **30 minutes**.
+- **Admin:** identity `sirpratik8826@gmail.com`, **everything free/unlocked**, all 16 modules including the Admin Panel. There is **no preset admin password in this public code** — on first run the admin sets one (10+ characters); only a salted **PBKDF2-HMAC-SHA256 hash (210k iterations)** is stored in this browser. Forgot admin password = local reset clearing accounts/activity (no backdoor).
+- **Local users (admin-managed):** the admin can create/disable/delete users, reset passwords, and set plan + expiry. **Free** = core modules, no exports. **Pro** = all tools except the Admin Panel. Login accepts `demo`, the admin email, or a local username. Sessions use a random token (only its SHA-256 hash is stored); *remember me* keeps the session across reloads until the timeout (admin-configurable 15min–8h, default 2h). The optional PIN lock still works as an extra lock after login.
+- **Admin Panel (16th module, admin-only):** overview (local users, active users 24h/7d, logins today, plan split), user management, a **manual payments ledger** (user, ₹ amount, method, date, status, note; totals + CSV export — **no payment gateway is connected**), activity/browsing (per-user module views + tool actions, top-modules chart), website status (19-feed health, version, storage usage, audit-chain verify, sessions + force logout), and security (login-attempt log, lockouts, change admin password, session timeout).
+
+> **Honest limit — local only:** AEGIS is a static GitHub Pages site with **no backend**, so accounts, sessions, activity and payments live **only in this browser's `localStorage`** (separate key, never in workspace backups). No fake users/payments/activity are seeded. Real multi-user accounts, online payments and cross-device tracking need a backend (e.g. Supabase/Firebase + a payment gateway) — that is the roadmap if AEGIS becomes a hosted product. Client-side gates stop casual access; anyone with the browser profile can bypass UI gates, so protect the device and use the PIN lock + encrypted backups.
 
 ## ✨ Modules
 

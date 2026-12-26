@@ -13,7 +13,7 @@
  */
 'use strict';
 
-const VERSION = 'v1';
+const VERSION = 'v2'; /* login + admin shell */
 const SHELL_CACHE = 'aegis-shell-' + VERSION;
 const DATA_CACHE = 'aegis-data-' + VERSION;
 const CURRENT_CACHES = [SHELL_CACHE, DATA_CACHE];

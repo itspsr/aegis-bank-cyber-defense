@@ -167,6 +167,23 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
 @media(min-width:881px) and (max-width:1180px){.g3{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}#ticker span{animation:none;padding-left:0}}
 @media print{#side,#topbar,#toasts,footer,.no-print{display:none!important}body{background:#fff;color:#000}main{padding:0}.panel{border-color:#999;background:#fff;color:#000;clip-path:none}}
+/* Login screen (futuristic) + demo watermark */
+#loginScreen{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;padding:20px;overflow-y:auto;background:radial-gradient(900px 600px at 50% -10%,rgba(0,229,255,.16),transparent 60%),radial-gradient(700px 500px at 90% 110%,rgba(255,46,166,.14),transparent 60%),#01030a}
+#loginScreen.open{display:flex}
+#loginScreen::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:linear-gradient(rgba(0,229,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.07) 1px,transparent 1px);background-size:38px 38px;mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 85%)}
+#loginScreen .radar{position:absolute;width:min(720px,120vw);aspect-ratio:1;border-radius:50%;border:1px solid rgba(0,229,255,.22);background:conic-gradient(from 0deg,rgba(0,229,255,.20),transparent 70deg),repeating-radial-gradient(circle,transparent 0 89px,rgba(0,229,255,.10) 90px 91px);animation:radarSpin 9s linear infinite;pointer-events:none}
+@keyframes radarSpin{to{transform:rotate(360deg)}}
+#loginCard{position:relative;width:min(460px,100%);background:rgba(6,16,38,.86);backdrop-filter:blur(16px);border:1px solid var(--cyan);box-shadow:0 0 42px rgba(0,229,255,.30);padding:28px;clip-path:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);text-align:left}
+#loginCard .boot-logo,#loginCard .boot-sub{text-align:center}
+#loginCard.shake{animation:lockShake .45s}
+#loginCard input[type=text],#loginCard input[type=password]{background:rgba(2,10,26,.85);border:1px solid var(--line);padding:9px 11px;min-height:40px;border-radius:3px}
+.login-demo{border:1px solid var(--amber);background:rgba(255,179,0,.08);padding:14px;margin-top:18px}
+.login-setup{border:1px solid var(--mag);background:rgba(255,46,166,.07);padding:14px;margin-top:16px}
+.login-sep{display:flex;align-items:center;gap:12px;color:var(--dim);margin:18px 0 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+.login-sep::before,.login-sep::after{content:"";flex:1;border-top:1px solid rgba(0,229,255,.2)}
+#demoWatermark{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
+#demoWatermark span{font-family:Orbitron;font-weight:900;font-size:clamp(54px,13vw,150px);letter-spacing:.18em;color:transparent;-webkit-text-stroke:2px rgba(255,179,0,.20);transform:rotate(-24deg);white-space:nowrap}
+body.demo-mode #topbar{border-bottom-color:var(--amber)}
 /* PIN lock screen */
 #lockScreen{position:fixed;inset:0;z-index:300;background:#01030a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
 #lockScreen.open{display:flex}
@@ -188,6 +205,8 @@ footer{padding:18px 22px 30px;color:var(--dim);font-size:14px;text-align:center}
   <button class="btn ghost sm" id="lockForgot" style="margin-top:10px">Forgot PIN? Clear workspace data…</button>
  </div>
 </div>
+<div id="loginScreen" role="dialog" aria-modal="true" aria-label="AEGIS login"><div class="radar" aria-hidden="true"></div><div id="loginCard"></div></div>
+<div id="demoWatermark" aria-hidden="true"><span>DEMO MODE</span></div>
 <div id="boot" role="dialog" aria-label="AEGIS boot screen">
   <div class="boot-logo">AEGIS</div>
   <div class="boot-sub">Bank Cyber Defense Command Center</div>
@@ -615,7 +634,7 @@ async function verifyAuditChain(){
   prev=e.hash;}
  return {ok:true,total:chronological.length,
   legacy:chronological.filter(e=>e.legacy).length};}
-const badgeText=()=>S&&(S.hasUserData||S.mode==="empty")?"LOCAL DATA – STAYS IN YOUR BROWSER":"REAL ANONYMISED DATA – ULB 2013";
+const badgeText=()=>(typeof isDemo==="function"&&isDemo())?"DEMO MODE – READ ONLY":S&&(S.hasUserData||S.mode==="empty")?"LOCAL DATA – STAYS IN YOUR BROWSER":"REAL ANONYMISED DATA – ULB 2013";
 function markUserData(){if(!S.hasUserData){S.hasUserData=true;}}
 /* ---------- Persistence (localStorage, versioned v3) ----------
    One shared store under aegis-v3-state. The ULB sample itself is
@@ -639,8 +658,10 @@ function serializeState(){
   health:S.health,stats:S.stats,quizBest:S.quizBest,lang:S.lang||"en",brands:S.brands||[],brandSeen:S.brandSeen||{},watchlist:S.watchlist||[],watchSeen:S.watchSeen||{},alerts:(S.alerts||[]).slice(0,100),playbookTicks:S.playbookTicks||{},hashBlocklist:S.hashBlocklist||[],
   academy:{lessonsDone:S.ui.lessonsDone,quizAnswers:S.ui.quizAnswers,quizSubmitted:S.ui.quizSubmitted},
   seq:{tx:txSeq,inc:incSeq,evt:evtSeq}};}
-function saveState(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{
-  localStorage.setItem(STORE_KEY,JSON.stringify(serializeState()));}catch(e){/* storage full/blocked: app keeps working in-memory */}},250);}
+function saveState(){if(typeof isDemo==="function"&&isDemo())return; /* demo never persists into admin workspace */
+ clearTimeout(saveTimer);saveTimer=setTimeout(()=>{if(typeof isDemo==="function"&&isDemo())return;
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(serializeState()));}
+  catch(e){/* storage full/blocked: app keeps working in-memory */}},250);}
 function applyState(d){
  d=sanitizeDeep(d);
  if(!d||d.app!=="AEGIS"||d.version!==3)throw new Error("Not an AEGIS v3 state");
@@ -720,14 +741,17 @@ function securityScore(){
 }
 const threatLevel=()=>{const s=securityScore().score;return s>=85?["GUARDED","g"]:s>=70?["ELEVATED","a"]:s>=50?["HIGH","a"]:["SEVERE","r"];};
 const canDo=level=>{const rank={Viewer:1,Analyst:2,Admin:3};return rank[S.role]>=rank[level];};
-function guard(level,what){if(canDo(level))return true;toast("🔒 "+S.role+" role cannot "+what+". Switch role in the top bar.","crit");audit("Denied: "+S.role+" tried to "+what);return false;}
+function guard(level,what){
+ if(typeof isDemo==="function"&&isDemo()){toast("🔒 DEMO MODE is read-only — cannot "+what+". Log in as admin/Pro for full access.","crit");
+  trackActivity("denied","Demo tried to "+what);return false;}
+ if(canDo(level))return true;toast("🔒 "+S.role+" role cannot "+what+".","crit");audit("Denied: "+S.role+" tried to "+what);return false;}
 
 /* ---------- 4. Shared UI components ---------- */
 const PAGES=[["command","Command Center","grid"],["fraud","Fraud Detector","activity"],["login","Login Guard","lock"],
  ["phishing","Phishing Checker","mail"],["logs","Log Analyzer","file"],["simulator","Attack Simulator","zap"],
  ["incidents","Incident Center","alert"],["customers","Customer Profiles","users"],["rules","Rule Builder","sliders"],
  ["reports","Reports","chart"],["academy","Academy","book"],["blocklist","Blocklist / Firewall","wall"],
- ["intel","Threat Intel","globe"],["tools","SOC Tools","zap"],
+ ["intel","Threat Intel","globe"],["tools","SOC Tools","zap"],["admin","Admin Panel","users"],
  ["settings","Settings & Roles","gear"]];
 const pageTitle=id=>(PAGES.find(p=>p[0]===id)||[])[1]||id;
 function head(title,sub){return '<div class="page-head"><div class="grow"><h1>'+esc(t(title))+'</h1><p>'+sub+'</p></div><span class="badge">'+badgeText()+'</span></div>';}
@@ -759,7 +783,8 @@ function beep(freq){if(!S||!S.sound)return;try{audioCtx=audioCtx||new (window.Au
 function openModal(html){const w=$("#modalWrap");w.innerHTML='<div class="modal">'+html+'</div>';w.classList.add("open");
  const f=w.querySelector("input,textarea,button");if(f)f.focus();}
 function closeModal(){const w=$("#modalWrap");w.classList.remove("open");w.innerHTML="";}
-function download(name,content,type){const a=document.createElement("a");
+function download(name,content,type){if(typeof exportAllowed==="function"&&!exportAllowed("downloads"))return;
+ const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 /* CSV formula-injection guard: cells starting with = + - @ TAB CR are
@@ -2504,7 +2529,20 @@ const HI={"Command Center":"कमांड सेंटर","Fraud Detector":"�
 "Remove":"हटाएँ","Export CSV":"CSV निर्यात","Copy":"कॉपी करें","Download":"डाउनलोड","Search":"खोजें",
 "Look up locally":"स्थानीय रूप से देखें","HIGH RISK":"उच्च जोखिम","NOT LISTED":"सूची में नहीं",
 "Language":"भाषा","Install app":"ऐप इंस्टॉल करें","Offline":"ऑफ़लाइन","Alerts":"अलर्ट",
-"Mark all read":"सभी पढ़ा हुआ मानें","Generate":"बनाएँ","Analyse":"विश्लेषण करें"};
+"Mark all read":"सभी पढ़ा हुआ मानें","Generate":"बनाएँ","Analyse":"विश्लेषण करें",
+"Admin Panel":"एडमिन पैनल","ADMIN PANEL":"एडमिन पैनल","Login":"लॉगिन","Logout":"लॉगआउट",
+"Demo login":"डेमो लॉगिन","Login as Demo":"डेमो के रूप में लॉगिन करें","Username or admin email":"यूज़रनेम या एडमिन ईमेल",
+"Password":"पासवर्ड","Remember me":"मुझे याद रखें","session survives reload until timeout":"सेशन टाइमआउट तक रीलोड पर बना रहेगा",
+"Admin / local user":"एडमिन / स्थानीय यूज़र","First run — set admin password":"पहली बार — एडमिन पासवर्ड सेट करें",
+"Admin email":"एडमिन ईमेल","New admin password":"नया एडमिन पासवर्ड","Confirm password":"पासवर्ड की पुष्टि करें",
+"Set admin password & enter":"एडमिन पासवर्ड सेट करके प्रवेश करें","Forgot admin password? Local reset…":"एडमिन पासवर्ड भूल गए? स्थानीय रीसेट…",
+"Demo sees read-only demo data only. No imports, exports, settings or admin panel.":"डेमो में केवल रीड-ओनली डेमो डेटा दिखता है। कोई इंपोर्ट, एक्सपोर्ट, सेटिंग या एडमिन पैनल नहीं।",
+"No preset password exists in this public code. Choose 10+ characters; only a salted PBKDF2 hash is stored in this browser.":"इस पब्लिक कोड में कोई प्रीसेट पासवर्ड नहीं है। 10+ अक्षर चुनें; केवल salted PBKDF2 hash इस ब्राउज़र में सेव होता है।",
+"Local accounts only: users, sessions, activity and payments are stored in this browser (no backend). Real multi-user accounts and payment gateways need a backend such as Supabase/Firebase.":"केवल स्थानीय अकाउंट: यूज़र, सेशन, एक्टिविटी और पेमेंट इसी ब्राउज़र में सेव हैं (कोई backend नहीं)। असली multi-user और payment gateway के लिए Supabase/Firebase जैसा backend चाहिए।",
+"Bank Cyber Defense Command Center":"बैंक साइबर डिफेंस कमांड सेंटर","My account":"मेरा अकाउंट",
+"Users":"यूज़र्स","Payments":"पेमेंट्स","Activity / browsing":"एक्टिविटी / ब्राउज़िंग","Website":"वेबसाइट",
+"Security":"सुरक्षा","Local users":"स्थानीय यूज़र्स","Active users":"सक्रिय यूज़र्स","Logins today":"आज के लॉगिन",
+"Payments (manual ledger)":"पेमेंट्स (मैनुअल लेज़र)"};
 const t=s=>(S&&S.lang==="hi"&&HI[s])?HI[s]:s;
 function ensure20(){if(!S)return;
  if(!S.lang)S.lang="en";
@@ -3342,19 +3380,559 @@ function handleTop20(act,id,el){ensure20();const u=S.ui;const val=s=>{const n=$(
 
 const PAGE_FN={command:pageCommand,fraud:pageFraud,login:pageLogin,phishing:pagePhishing,logs:pageLogs,
  simulator:pageSimulator,incidents:pageIncidents,customers:pageCustomers,rules:pageRules,reports:pageReports,
- academy:pageAcademy,blocklist:pageBlocklist,intel:pageIntel,tools:pageTools,settings:pageSettings};
+ academy:pageAcademy,blocklist:pageBlocklist,intel:pageIntel,tools:pageTools,admin:pageAdmin,settings:pageSettings};
 PAGE_FN.intel=()=>pageIntel()+indiaPanel()+trendsPanel()+brandPanel()+watchPanel()+bulkPanel();
 PAGE_FN.fraud=()=>pageFraud()+mlPanel()+anomalyPanel();
 PAGE_FN.incidents=()=>pageIncidents()+playbookPanel()+mitrePanel();
-PAGE_FN.settings=()=>pageSettings()+langPwaPanel();
+PAGE_FN.settings=()=>pageSettings()+accountPanel()+langPwaPanel();
 PAGE_FN.command=()=>pageCommand()+indiaPanel();
+
+
+/* ---------- 16d. Login, local accounts, roles & Admin Panel ----------
+   HONEST ARCHITECTURE: AEGIS is a static GitHub Pages site with NO
+   backend, so real multi-user accounts, payment gateways and
+   cross-device tracking are impossible client-side. This is a LOCAL
+   account system: accounts, sessions, activity and the manual
+   payment ledger live only in this browser's localStorage (separate
+   key aegis-auth-v1, never in workspace backups). No fake users,
+   payments or activity are seeded — only the public demo account
+   and the admin identity exist until the admin creates local users.
+   Passwords are stored only as salted PBKDF2-HMAC-SHA256 hashes
+   (210k iterations, WebCrypto), compared in constant time. There is
+   NO preset admin password in this public code: the admin sets one
+   on first run. Client-side gates stop casual access; anyone with
+   this browser profile can bypass UI gates — real protection is
+   device security + the PIN lock + encrypted backups. Real
+   multi-user/payments need a backend (e.g. Supabase/Firebase). */
+const AUTH_KEY="aegis-auth-v1",SESSION_TOKEN_KEY="aegis-session-token";
+const ADMIN_EMAIL="sirpratik8826@gmail.com";
+const DEMO_USER="demo",DEMO_PASS="demo123"; /* public by design, shown on login screen */
+const AEGIS_VERSION="2026.12.27 · login + admin";
+const FREE_PAGES=["command","fraud","login","phishing","logs","incidents","reports","academy","settings"];
+const DEMO_PAGES=["command","fraud","login","phishing","logs","intel","tools","academy","reports"];
+const PRO_PAGES=PAGES.map(p=>p[0]).filter(p=>p!=="admin");
+let AUTH={store:null,session:null,workspaceSnapshot:null,loginMsg:""};
+function authDefaultStore(){return {v:1,admin:null,users:[],payments:[],activity:[],
+ attempts:[],lockouts:{},sessions:[],settings:{sessionTimeoutMin:120}};}
+function authLoad(){try{const raw=localStorage.getItem(AUTH_KEY);
+  if(raw){const d=sanitizeDeep(JSON.parse(raw));
+   if(d&&d.v===1){AUTH.store=Object.assign(authDefaultStore(),d);
+    ["users","payments","activity","attempts","sessions"].forEach(k=>{
+     if(!Array.isArray(AUTH.store[k]))AUTH.store[k]=[];});
+    if(!AUTH.store.lockouts||typeof AUTH.store.lockouts!=="object")AUTH.store.lockouts={};
+    AUTH.store.settings=Object.assign({sessionTimeoutMin:120},AUTH.store.settings||{});
+    return AUTH.store;}}}catch(e){}
+ AUTH.store=authDefaultStore();return AUTH.store;}
+function authSave(){try{localStorage.setItem(AUTH_KEY,JSON.stringify(AUTH.store));}catch(e){}}
+const currentUser=()=>AUTH.session;
+const isDemo=()=>!!(AUTH.session&&AUTH.session.role==="Demo");
+const isAdminUser=()=>!!(AUTH.session&&AUTH.session.role==="Admin");
+function canAccessPage(page){
+ if(!AUTH.session)return false;
+ if(AUTH.session.role==="Admin")return true;
+ if(AUTH.session.role==="Demo")return DEMO_PAGES.includes(page);
+ if(AUTH.session.plan==="Pro")return PRO_PAGES.includes(page);
+ return FREE_PAGES.includes(page);}
+function roleForSession(s){return s.role==="Admin"?"Admin":s.plan==="Pro"?"Analyst":"Viewer";}
+function ctEqual(a,b){a=String(a||"");b=String(b||"");
+ let diff=a.length^b.length;
+ for(let i=0;i<Math.min(a.length,b.length);i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);
+ return diff===0;}
+async function hashPassword(password){const salt=b64encode(crypto.getRandomValues(new Uint8Array(16)));
+ const iterations=210000;const hash=await pinHash(password,salt,iterations);
+ return {salt,hash,iterations,kdf:"PBKDF2-HMAC-SHA256"};}
+async function verifyPassword(password,rec){if(!rec||!rec.salt||!rec.hash)return false;
+ const hash=await pinHash(String(password||""),rec.salt,rec.iterations||210000);
+ return ctEqual(hash,rec.hash);}
+function trackActivity(type,detail){if(!AUTH.session||!AUTH.store)return;
+ AUTH.store.activity.unshift({time:Date.now(),user:AUTH.session.username,
+  role:AUTH.session.role,plan:AUTH.session.plan||"",type,
+  detail:cleanText(detail||"",160)});
+ AUTH.store.activity=AUTH.store.activity.slice(0,2000);authSave();
+ const sess=AUTH.store.sessions.find(x=>x.id===AUTH.session.id);
+ if(sess){sess.lastSeen=Date.now();authSave();}}
+function recordAttempt(username,ok,reason){AUTH.store.attempts.unshift(
+ {time:Date.now(),username:cleanText(username,80),ok:!!ok,reason:reason||""});
+ AUTH.store.attempts=AUTH.store.attempts.slice(0,200);authSave();}
+function lockoutState(key){const l=AUTH.store.lockouts[key];
+ if(l&&l.lockedUntil&&l.lockedUntil>Date.now())return l;return null;}
+function registerFail(key){const l=AUTH.store.lockouts[key]||{fails:0,level:0,lockedUntil:0};
+ l.fails=(l.fails||0)+1;
+ if(l.fails>=5){const delays=[30000,120000,600000];
+  l.lockedUntil=Date.now()+delays[Math.min(l.level||0,2)];
+  l.level=(l.level||0)+1;l.fails=0;}
+ AUTH.store.lockouts[key]=l;authSave();return l;}
+function clearLockout(key){delete AUTH.store.lockouts[key];authSave();}
+function newSession(identity,remember){const tokenBytes=crypto.getRandomValues(new Uint8Array(32));
+ const token=[...tokenBytes].map(b=>b.toString(16).padStart(2,"0")).join("");
+ const timeoutMin=identity.role==="Demo"?30
+  :clamp(AUTH.store.settings.sessionTimeoutMin||120,15,480);
+ const sess={id:"SES-"+Date.now().toString(36)+"-"+Math.floor(Math.random()*1e6).toString(36),
+  userKey:identity.userKey,username:identity.username,displayName:identity.displayName||identity.username,
+  role:identity.role,plan:identity.plan||"",tokenHash:sha256Sync(token),
+  createdAt:Date.now(),lastSeen:Date.now(),expiresAt:Date.now()+timeoutMin*60000,
+  remember:!!remember};
+ AUTH.store.sessions=AUTH.store.sessions.filter(x=>x.expiresAt>Date.now());
+ AUTH.store.sessions.push(sess);authSave();
+ try{(remember?localStorage:sessionStorage).setItem(SESSION_TOKEN_KEY,token);
+  (remember?sessionStorage:localStorage).removeItem(SESSION_TOKEN_KEY);}catch(e){}
+ return sess;}
+function enterDemoWorkspace(){AUTH.workspaceSnapshot=serializeState();
+ const lang=S.lang,theme=S.theme;initState({lang,theme,mode:"ulb"});
+ S.role="Viewer";S.page="command";}
+function exitDemoWorkspace(){const snap=AUTH.workspaceSnapshot;AUTH.workspaceSnapshot=null;
+ if(snap){try{applyState(snap);return;}catch(e){}}
+ if(!loadState())initState();}
+function applySession(sess,fresh){AUTH.session=sess;
+ if(sess.role==="Demo")enterDemoWorkspace();
+ else{S.role=roleForSession(sess);if(!canAccessPage(S.page))S.page="command";}
+ document.body.classList.toggle("demo-mode",sess.role==="Demo");
+ const wm=$("#demoWatermark");if(wm)wm.style.display=sess.role==="Demo"?"flex":"none";
+ hideLogin();render();
+ if(fresh){trackActivity("login","Logged in as "+sess.username+" ("+sess.role+(sess.plan?" · "+sess.plan:"")+")");
+  if(sess.role!=="Demo")audit("Login: "+sess.username+" ("+sess.role+(sess.plan?" · "+sess.plan:"")+")");
+  toast("🛡️ Welcome, <b>"+esc(sess.displayName)+"</b> · "+esc(sess.role)
+   +(sess.plan?" · "+esc(sess.plan):"")+(sess.role==="Admin"?" · all features free":""),"ok");
+  if(pinRecord())lockApp("PIN lock is on for this browser");}}
+async function attemptLogin(username,password,remember){
+ authLoad();const uname=String(username||"").trim();
+ const key=uname.toLowerCase();
+ const locked=lockoutState(key);
+ if(locked){const secs=Math.ceil((locked.lockedUntil-Date.now())/1000);
+  recordAttempt(uname,false,"locked out");
+  return {ok:false,error:"Too many failed attempts. Try again in "+secs+"s."};}
+ let identity=null;
+ if(key===DEMO_USER){
+  if(!ctEqual(String(password||""),DEMO_PASS)){
+   registerFail(key);recordAttempt(uname,false,"wrong demo password");
+   return {ok:false,error:"Wrong demo password. Hint: it is shown on this screen."};}
+  identity={userKey:"demo",username:"demo",displayName:"Demo User",role:"Demo",plan:"Demo"};
+ }else if(key===ADMIN_EMAIL){
+  if(!AUTH.store.admin){recordAttempt(uname,false,"admin not set up");
+   return {ok:false,error:"Admin password is not set yet — set it in the first-run box below."};}
+  if(!(await verifyPassword(password,AUTH.store.admin))){
+   registerFail(key);recordAttempt(uname,false,"wrong admin password");
+   audit("Failed admin login attempt");
+   return {ok:false,error:"Wrong admin password."};}
+  identity={userKey:"admin",username:ADMIN_EMAIL,displayName:"Admin (Pratik)",role:"Admin",plan:"Admin"};
+ }else{
+  const u=AUTH.store.users.find(x=>x.username.toLowerCase()===key);
+  if(!u){registerFail(key);recordAttempt(uname,false,"unknown user");
+   return {ok:false,error:"No local user with that username in this browser."};}
+  if(u.disabled){recordAttempt(uname,false,"disabled");
+   return {ok:false,error:"This account is disabled by the admin."};}
+  if(u.expiry&&Date.parse(u.expiry)<Date.now()){recordAttempt(uname,false,"plan expired");
+   return {ok:false,error:"Your "+u.plan+" plan expired on "+u.expiry+". Contact the admin."};}
+  if(!(await verifyPassword(password,u))){
+   registerFail(key);recordAttempt(uname,false,"wrong password");
+   return {ok:false,error:"Wrong password."};}
+  u.lastLogin=Date.now();authSave();
+  identity={userKey:u.id,username:u.username,displayName:u.displayName||u.username,
+   role:"User",plan:u.plan};}
+ clearLockout(key);recordAttempt(uname,true,"");
+ const sess=newSession(identity,remember);
+ applySession(sess,true);
+ return {ok:true,session:sess};}
+async function setupAdmin(password,confirm){
+ authLoad();
+ if(AUTH.store.admin)return {ok:false,error:"Admin password is already set."};
+ if(String(password||"").length<10)return {ok:false,error:"Admin password must be at least 10 characters."};
+ if(password!==confirm)return {ok:false,error:"Passwords do not match."};
+ const rec=await hashPassword(password);
+ AUTH.store.admin=Object.assign({email:ADMIN_EMAIL,createdAt:Date.now()},rec);
+ authSave();audit("Admin account created for "+ADMIN_EMAIL+" (salted PBKDF2 hash stored)");
+ recordAttempt(ADMIN_EMAIL,true,"admin setup");
+ const sess=newSession({userKey:"admin",username:ADMIN_EMAIL,
+  displayName:"Admin (Pratik)",role:"Admin",plan:"Admin"},true);
+ applySession(sess,true);
+ return {ok:true};}
+function logout(reason){if(!AUTH.session){showLogin();return;}
+ const who=AUTH.session.username,wasDemo=isDemo();
+ trackActivity("logout","Logged out"+(reason?" ("+reason+")":""));
+ if(!wasDemo)audit("Logout: "+who+(reason?" ("+reason+")":""));
+ AUTH.store.sessions=AUTH.store.sessions.filter(x=>x.id!==AUTH.session.id);authSave();
+ try{localStorage.removeItem(SESSION_TOKEN_KEY);sessionStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
+ AUTH.session=null;document.body.classList.remove("demo-mode");
+ const wm=$("#demoWatermark");if(wm)wm.style.display="none";
+ if(wasDemo)exitDemoWorkspace();
+ S.role="Viewer";S.page="command";unlockApp();render();showLogin();
+ if(reason)toast("🔒 "+esc(reason),"crit");}
+function checkSessionExpiry(){if(!AUTH.session)return;
+ if(AUTH.session.expiresAt<=Date.now())logout("Session timed out — please log in again");}
+function restoreSession(){authLoad();
+ let token="";try{token=localStorage.getItem(SESSION_TOKEN_KEY)
+  ||sessionStorage.getItem(SESSION_TOKEN_KEY)||"";}catch(e){}
+ if(!token)return false;
+ const hash=sha256Sync(token);
+ const sess=AUTH.store.sessions.find(x=>ctEqual(x.tokenHash,hash));
+ if(!sess||sess.expiresAt<=Date.now()){
+  if(sess){AUTH.store.sessions=AUTH.store.sessions.filter(x=>x.id!==sess.id);authSave();}
+  return false;}
+ if(sess.role==="User"){const u=AUTH.store.users.find(x=>x.id===sess.userKey);
+  if(!u||u.disabled||(u.expiry&&Date.parse(u.expiry)<Date.now()))return false;
+  sess.plan=u.plan;}
+ if(sess.role==="Admin"&&!AUTH.store.admin)return false;
+ sess.lastSeen=Date.now();authSave();
+ applySession(sess,false);
+ if(pinRecord())lockApp("PIN lock is on for this browser");
+ return true;}
+function showLogin(){renderLogin();const el=$("#loginScreen");
+ if(el)el.classList.add("open");}
+function hideLogin(){const el=$("#loginScreen");if(el)el.classList.remove("open");}
+function renderLogin(){authLoad();const box=$("#loginCard");if(!box)return;
+ const setup=!AUTH.store.admin;
+ box.innerHTML='<div class="boot-logo" style="font-size:44px">AEGIS</div>'
+ +'<div class="boot-sub">'+esc(t("Bank Cyber Defense Command Center"))+'</div>'
+ +'<div class="login-demo"><b>🎮 '+esc(t("Demo login"))+'</b>'
+ +'<div class="mono" style="margin:6px 0">username: <b>demo</b> &nbsp;·&nbsp; password: <b>demo123</b></div>'
+ +'<p class="dim small" style="margin:4px 0 10px">'+esc(t("Demo sees read-only demo data only. No imports, exports, settings or admin panel."))+'</p>'
+ +'<button class="btn primary" id="demoLoginBtn" style="width:100%">▶ '+esc(t("Login as Demo"))+'</button></div>'
+ +'<div class="login-sep"><span>'+esc(t("Admin / local user"))+'</span></div>'
+ +'<label>'+esc(t("Username or admin email"))+'<input type="text" id="loginUser" autocomplete="username" placeholder="demo / username / '+ADMIN_EMAIL+'" style="width:100%"></label>'
+ +'<label style="margin-top:10px">'+esc(t("Password"))
+ +'<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="password" id="loginPass" autocomplete="current-password" style="flex:1;min-width:0">'
+ +'<button class="btn sm ghost" id="loginShow" type="button" aria-label="Show or hide password">👁</button></span></label>'
+ +'<p id="capsHint" class="small" style="color:var(--amber);min-height:18px;margin:4px 0"></p>'
+ +'<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="loginRemember" style="width:18px;height:18px;accent-color:var(--cyan)"> '
+ +esc(t("Remember me"))+' <span class="dim small">('+esc(t("session survives reload until timeout"))+')</span></label>'
+ +'<p id="loginMsg" class="small" style="color:var(--red);min-height:20px;margin:6px 0">'+esc(AUTH.loginMsg||"")+'</p>'
+ +'<button class="btn primary" id="loginBtn" style="width:100%">🔐 '+esc(t("Login"))+'</button>'
+ +(setup?'<div class="login-setup"><b>👑 '+esc(t("First run — set admin password"))+'</b>'
+   +'<p class="dim small" style="margin:6px 0">'+esc(t("Admin email"))+': <span class="mono">'+ADMIN_EMAIL+'</span><br>'
+   +esc(t("No preset password exists in this public code. Choose 10+ characters; only a salted PBKDF2 hash is stored in this browser."))+'</p>'
+   +'<label>'+esc(t("New admin password"))+'<input type="password" id="setupPass" autocomplete="new-password" style="width:100%"></label>'
+   +'<label style="margin-top:8px">'+esc(t("Confirm password"))+'<input type="password" id="setupPass2" autocomplete="new-password" style="width:100%"></label>'
+   +'<button class="btn primary" id="setupBtn" style="width:100%;margin-top:12px">👑 '+esc(t("Set admin password & enter"))+'</button></div>'
+  :'<button class="btn ghost sm" id="forgotAdmin" style="margin-top:10px">'+esc(t("Forgot admin password? Local reset…"))+'</button>')
+ +'<p class="dim small" style="margin-top:14px;line-height:1.5">'
+ +esc(t("Local accounts only: users, sessions, activity and payments are stored in this browser (no backend). Real multi-user accounts and payment gateways need a backend such as Supabase/Firebase."))+'</p>'
+ +'<div class="row" style="justify-content:center;margin-top:8px">'
+ +'<button class="btn sm '+(S.lang!=="hi"?"primary":"ghost")+'" id="loginLangEn">English</button>'
+ +'<button class="btn sm '+(S.lang==="hi"?"primary":"ghost")+'" id="loginLangHi">हिन्दी</button></div>';
+ const msg=m=>{AUTH.loginMsg=m;const el=$("#loginMsg");if(el)el.textContent=m;
+  const card=$("#loginCard");if(card){card.classList.remove("shake");void card.offsetWidth;
+   card.classList.add("shake");}};
+ const doLogin=async()=>{const btn=$("#loginBtn");btn.disabled=true;
+  const r=await attemptLogin($("#loginUser").value,$("#loginPass").value,$("#loginRemember").checked)
+   .catch(e=>({ok:false,error:e.message}));
+  btn.disabled=false;if(!r.ok)msg(r.error);};
+ $("#loginBtn").onclick=doLogin;
+ $("#loginPass").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
+ $("#loginUser").addEventListener("keydown",e=>{if(e.key==="Enter")$("#loginPass").focus();});
+ $("#loginPass").addEventListener("keyup",e=>{const caps=e.getModifierState&&e.getModifierState("CapsLock");
+  $("#capsHint").textContent=caps?"⚠️ Caps Lock is ON":"";});
+ $("#loginShow").onclick=()=>{const p=$("#loginPass");
+  p.type=p.type==="password"?"text":"password";p.focus();};
+ $("#demoLoginBtn").onclick=async()=>{$("#loginUser").value="demo";$("#loginPass").value="demo123";
+  const r=await attemptLogin("demo","demo123",false).catch(e=>({ok:false,error:e.message}));
+  if(!r.ok)msg(r.error);};
+ const sb=$("#setupBtn");
+ if(sb)sb.onclick=async()=>{sb.disabled=true;
+  const r=await setupAdmin($("#setupPass").value,$("#setupPass2").value)
+   .catch(e=>({ok:false,error:e.message}));
+  sb.disabled=false;if(!r.ok)msg(r.error);};
+ const fb=$("#forgotAdmin");
+ if(fb)fb.onclick=()=>{if(!confirm("Forgot admin password has NO backdoor. This clears ALL local accounts, users, payments, activity and sessions in this browser (workspace data stays). Continue?"))return;
+  AUTH.store=authDefaultStore();authSave();
+  try{localStorage.removeItem(SESSION_TOKEN_KEY);sessionStorage.removeItem(SESSION_TOKEN_KEY);}catch(e){}
+  audit("Local accounts reset via Forgot admin password (accounts/activity cleared)");
+  AUTH.loginMsg="Local accounts cleared. Set a new admin password below.";
+  renderLogin();};
+ $("#loginLangEn").onclick=()=>{S.lang="en";renderLogin();renderTop();renderSide();};
+ $("#loginLangHi").onclick=()=>{S.lang="hi";renderLogin();renderTop();renderSide();};}
+function authInit(){authLoad();
+ if(!restoreSession())showLogin();
+ setInterval(checkSessionExpiry,30000);}
+/* Export/download gate: demo and Free plan cannot export (handler-level,
+   not just hidden buttons). Admin + Pro can. */
+function exportAllowed(what){if(isDemo()){toast("🔒 DEMO MODE is read-only — "+esc(what||"exports")
+   +" are disabled. Log in as admin/Pro for full access.","crit");
+  trackActivity("denied","Demo tried: "+(what||"export"));return false;}
+ if(AUTH.session&&AUTH.session.role==="User"&&AUTH.session.plan!=="Pro"){
+  toast("🔒 Exports are a Pro feature. Your plan: Free.","crit");
+  trackActivity("denied","Free plan tried: "+(what||"export"));return false;}
+ return true;}
+function accountPanel(){const u=AUTH.session;if(!u)return "";
+ return panel20("My account",
+  '<div class="factor"><span><b>'+esc(u.displayName)+'</b> <span class="dim mono">'+esc(u.username)+'</span></span>'
+  +'<span class="pill '+(u.role==="Admin"?"m":u.role==="Demo"?"a":"c")+'">'+esc(u.role)
+  +(u.plan?" · "+esc(u.plan):"")+(u.role==="Admin"?" · everything free":"")+'</span></div>'
+  +'<div class="factor"><span>Session expires</span><span class="mono">'+dateFmt(u.expiresAt)+'</span></div>'
+  +'<p class="muted small">Privacy: AEGIS records module views and key tool actions (lookup, checker, export, login/logout) '
+  +'for the signed-in local user, stored only in this browser (cap 2,000 entries) so the admin can see local usage. '
+  +'Nothing is sent to any server. Demo activity is tagged “demo”.</p>'
+  +'<button class="btn danger" data-act="logout">⏻ '+esc(t("Logout"))+'</button>');}
+/* ---------- Admin Panel (16th module, admin-only) ---------- */
+function adminStats(){const now=Date.now(),day=86400000;
+ const act=AUTH.store.activity;
+ const users24=new Set(act.filter(a=>a.time>now-day).map(a=>a.user)).size;
+ const users7=new Set(act.filter(a=>a.time>now-7*day).map(a=>a.user)).size;
+ const today=new Date();today.setHours(0,0,0,0);
+ const loginsToday=AUTH.store.attempts.filter(a=>a.ok&&a.time>=today.getTime()).length;
+ const paid=AUTH.store.payments.filter(p=>p.status==="Paid");
+ return {totalUsers:AUTH.store.users.length,users24,users7,loginsToday,
+  free:AUTH.store.users.filter(u=>u.plan==="Free").length,
+  pro:AUTH.store.users.filter(u=>u.plan==="Pro").length,
+  disabled:AUTH.store.users.filter(u=>u.disabled).length,
+  paidTotal:paid.reduce((a,p)=>a+(+p.amount||0),0),
+  pendingTotal:AUTH.store.payments.filter(p=>p.status==="Pending")
+   .reduce((a,p)=>a+(+p.amount||0),0),
+  activeSessions:AUTH.store.sessions.filter(s=>s.expiresAt>now).length};}
+function pageAdmin(){if(!isAdminUser())
+  return head("ADMIN PANEL","Admin only.")+'<section class="panel"><p>🔒 This panel is visible only to the admin account.</p></section>';
+ authLoad();const st=adminStats();const u=S.ui;
+ const kpi=(label,val,sub,color)=>'<div class="panel kpi"><div class="k-label"><span>'+label
+  +'</span></div><div class="k-val" style="color:'+(color||"var(--cyan)")+'">'+val
+  +'</div><div class="k-sub">'+sub+'</div></div>';
+ const topModules={};AUTH.store.activity.filter(a=>a.type==="module")
+  .forEach(a=>{topModules[a.detail]=(topModules[a.detail]||0)+1;});
+ const topList=Object.entries(topModules).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ const registry=(LIVE.data&&Array.isArray(LIVE.data.source_registry))?LIVE.data.source_registry:[];
+ const feedOk=registry.filter(s=>s.ok).length;
+ let storageBytes=0;try{for(let i=0;i<localStorage.length;i++){
+  const k=localStorage.key(i);storageBytes+=(k.length+(localStorage.getItem(k)||"").length)*2;}}catch(e){}
+ const actFilter=u.admActFilter||"All";
+ const actRows=AUTH.store.activity.filter(a=>actFilter==="All"||a.user===actFilter).slice(0,50);
+ const userOptions=["All","demo",ADMIN_EMAIL,...AUTH.store.users.map(x=>x.username)];
+ return head("ADMIN PANEL","Local admin — data from this browser only. Real multi-user accounts, "
+  +"payment gateways and cross-device tracking need a backend (e.g. Supabase/Firebase). "
+  +"Everything is free/unlocked for the admin. No fake users or payments are seeded.")
+ +'<div class="grid g4">'
+ +kpi(t("Local users"),num(st.totalUsers),st.free+" Free · "+st.pro+" Pro · "+st.disabled+" disabled")
+ +kpi(t("Active users"),st.users24+" / "+st.users7,"distinct users active 24h / 7d (this browser)","var(--green)")
+ +kpi(t("Logins today"),num(st.loginsToday),"successful local logins","var(--amber)")
+ +kpi(t("Payments (manual ledger)"),inr(st.paidTotal),"paid total · pending "+inr(st.pendingTotal),"var(--mag)")
+ +'</div>'
+ +'<section class="panel" style="margin-top:16px"><h2>'+icon("users")+' '+esc(t("Users"))
+ +' <span class="pill c">'+st.totalUsers+' local</span></h2>'
+ +'<p class="muted small">Create local users who can log in on this browser. Free = core modules, no exports. '
+ +'Pro = all tools except this Admin Panel. Passwords are stored only as salted PBKDF2 hashes.</p>'
+ +'<div class="grid g3" style="gap:10px">'
+ +'<div><label>Username<input type="text" id="admNewUser" style="width:100%" placeholder="e.g. rahul"></label></div>'
+ +'<div><label>Display name<input type="text" id="admNewName" style="width:100%" placeholder="Rahul Sharma"></label></div>'
+ +'<div><label>Password (min 8)<input type="password" id="admNewPass" autocomplete="new-password" style="width:100%"></label></div>'
+ +'<div><label>Plan<select id="admNewPlan" style="width:100%"><option>Free</option><option>Pro</option></select></label></div>'
+ +'<div><label>Expiry date (optional)<input type="date" id="admNewExpiry" style="width:100%"></label></div>'
+ +'<div style="align-self:end"><button class="btn primary" data-act="adm-user-create" style="width:100%">+ Create user</button></div></div>'
+ +(AUTH.store.users.length?'<div class="list" style="margin-top:14px">'
+   +AUTH.store.users.map(x=>'<div class="li"><div class="grow"><b>'+esc(x.displayName||x.username)
+    +'</b> <span class="dim mono">'+esc(x.username)+'</span> '
+    +'<span class="pill '+(x.plan==="Pro"?"m":"c")+'">'+esc(x.plan)+'</span>'
+    +(x.disabled?' <span class="pill r">disabled</span>':"")
+    +(x.expiry&&Date.parse(x.expiry)<Date.now()?' <span class="pill a">expired</span>':"")
+    +'<div class="dim small">Created '+dateFmt(x.createdAt)+' · Last login '
+    +(x.lastLogin?dateFmt(x.lastLogin):"never")+(x.expiry?" · Expires "+esc(x.expiry):"")+'</div></div>'
+    +'<select id="admPlan-'+x.id+'" aria-label="Plan for '+esc(x.username)+'">'
+    +'<option'+(x.plan==="Free"?" selected":"")+'>Free</option>'
+    +'<option'+(x.plan==="Pro"?" selected":"")+'>Pro</option></select>'
+    +'<input type="date" id="admExpiry-'+x.id+'" value="'+esc(x.expiry||"")+'" aria-label="Expiry for '+esc(x.username)+'">'
+    +'<button class="btn sm" data-act="adm-user-save" data-id="'+x.id+'">Save</button>'
+    +'<button class="btn sm ghost" data-act="adm-user-toggle" data-id="'+x.id+'">'+(x.disabled?"Enable":"Disable")+'</button>'
+    +'<button class="btn sm ghost" data-act="adm-user-reset" data-id="'+x.id+'">Reset password</button>'
+    +'<button class="btn sm danger" data-act="adm-user-delete" data-id="'+x.id+'">Delete</button></div>').join("")
+   +'</div>'
+  :'<p class="muted" style="margin-top:12px">No local users yet — only demo + admin exist. Create the first user above.</p>')
+ +'</section>'
+ +'<section class="panel" style="margin-top:16px"><h2>'+icon("chart")+' '+esc(t("Payments"))
+ +' <span class="pill a">manual ledger — no gateway connected</span></h2>'
+ +'<p class="muted small">Record payments you received outside AEGIS (UPI, bank transfer…). '
+ +'AEGIS does not process or verify payments. Paid total <b>'+inr(st.paidTotal)+'</b> · Pending <b>'+inr(st.pendingTotal)+'</b>.</p>'
+ +'<div class="grid g3" style="gap:10px">'
+ +'<div><label>User / payer<input type="text" id="admPayUser" list="admUserList" style="width:100%" placeholder="username or name">'
+ +'<datalist id="admUserList">'+AUTH.store.users.map(x=>'<option value="'+esc(x.username)+'">').join("")+'</datalist></label></div>'
+ +'<div><label>Amount ₹<input type="number" id="admPayAmt" min="1" style="width:100%"></label></div>'
+ +'<div><label>Method<select id="admPayMethod" style="width:100%">'
+ +["UPI","Card","Bank transfer","Cash","Other"].map(m=>'<option>'+m+'</option>').join("")+'</select></label></div>'
+ +'<div><label>Date<input type="date" id="admPayDate" value="'+new Date().toISOString().slice(0,10)+'" style="width:100%"></label></div>'
+ +'<div><label>Status<select id="admPayStatus" style="width:100%">'
+ +["Paid","Pending","Failed","Refunded"].map(m=>'<option>'+m+'</option>').join("")+'</select></label></div>'
+ +'<div><label>Note<input type="text" id="admPayNote" style="width:100%" placeholder="Pro plan 1 month"></label></div></div>'
+ +'<div class="row" style="margin-top:12px"><button class="btn primary" data-act="adm-pay-add">+ Add payment entry</button>'
+ +'<button class="btn" data-act="adm-pay-export">'+icon("download",15)+' Export payments CSV</button></div>'
+ +(AUTH.store.payments.length?'<div class="list" style="margin-top:12px">'
+   +AUTH.store.payments.slice(0,50).map(p=>'<div class="li"><div class="grow"><b>'+inr(p.amount)
+    +'</b> · '+esc(p.user)+' <span class="dim">· '+esc(p.method)+' · '+esc(p.date)
+    +(p.note?" · "+esc(p.note):"")+'</span></div>'
+    +'<span class="pill '+(p.status==="Paid"?"g":p.status==="Pending"?"a":"r")+'">'+esc(p.status)+'</span>'
+    +'<button class="btn sm danger" data-act="adm-pay-delete" data-id="'+p.id+'">Delete</button></div>').join("")
+   +'</div>':'<p class="muted" style="margin-top:12px">No payment entries yet.</p>')
+ +'</section>'
+ +'<div class="grid g2" style="margin-top:16px;align-items:start">'
+ +'<section class="panel"><h2>'+icon("activity")+' '+esc(t("Activity / browsing"))
+ +' <span class="pill c">'+AUTH.store.activity.length+' entries</span></h2>'
+ +'<p class="muted small">Module views + key tool actions in this browser only (cap 2,000). Demo activity is tagged demo.</p>'
+ +(topList.length?'<h3>Top modules</h3>'+bars(topList.map(x=>x[1]),topList.map(x=>x[0]),"#00e5ff",130)
+   +topList.map(([m,c])=>'<div class="factor"><span>'+esc(m)+'</span><b class="mono">'+c+'</b></div>').join("")
+  :'<p class="muted">No module activity recorded yet.</p>')
+ +'<label style="margin-top:12px">Filter by user<select data-change="adm-act-filter" style="width:100%">'
+ +userOptions.map(o=>'<option'+(o===actFilter?" selected":"")+'>'+esc(o)+'</option>').join("")
+ +'</select></label>'
+ +'<div class="list" style="max-height:420px;overflow-y:auto;margin-top:8px">'
+ +(actRows.length?actRows.map(a=>'<div class="li"><span class="pill '
+   +(a.role==="Admin"?"m":a.role==="Demo"?"a":"c")+'">'+esc(a.user)+'</span>'
+   +'<div class="grow">'+esc(a.type)+' — '+esc(a.detail)+'</div>'
+   +'<span class="dim small mono">'+dateFmt(a.time)+'</span></div>').join("")
+  :'<p class="muted">No activity for this filter.</p>')+'</div></section>'
+ +'<div><section class="panel"><h2>'+icon("globe")+' '+esc(t("Website"))+'</h2>'
+ +'<div class="factor"><span>Version</span><b class="mono">'+AEGIS_VERSION+'</b></div>'
+ +'<div class="factor"><span>Threat feeds</span><b>'+(registry.length?feedOk+" / "+registry.length+" sources OK":"registry not loaded yet")+'</b></div>'
+ +'<div class="factor"><span>Feed data generated</span><b class="mono">'
+ +(LIVE.data&&LIVE.data.generated_at?dateFmt(Date.parse(LIVE.data.generated_at)):"—")+'</b></div>'
+ +'<div class="factor"><span>Browser storage used</span><b>'+(storageBytes/1024).toFixed(1)+' KB</b></div>'
+ +'<div class="factor"><span>Active local sessions</span><b>'+st.activeSessions+'</b></div>'
+ +'<div class="row" style="margin-top:12px"><button class="btn sm primary" data-act="audit-verify">Verify audit chain</button>'
+ +(S.ui.auditVerify?'<span class="small">'+esc(S.ui.auditVerify)+'</span>':"")+'</div>'
+ +'<h3 style="margin-top:16px">Sessions</h3><div class="list">'
+ +(AUTH.store.sessions.length?AUTH.store.sessions.map(s=>'<div class="li"><div class="grow"><b>'
+   +esc(s.displayName)+'</b> <span class="dim mono">'+esc(s.username)+'</span> '
+   +'<span class="pill c">'+esc(s.role)+(s.plan?" · "+esc(s.plan):"")+'</span>'
+   +(AUTH.session&&s.id===AUTH.session.id?' <span class="pill g">this session</span>':"")
+   +'<div class="dim small">Started '+dateFmt(s.createdAt)+' · Last seen '+dateFmt(s.lastSeen)
+   +' · Expires '+dateFmt(s.expiresAt)+'</div></div>'
+   +'<button class="btn sm danger" data-act="adm-session-kill" data-id="'+s.id+'">Force logout</button></div>').join("")
+  :'<p class="muted">No sessions.</p>')+'</div></section>'
+ +'<section class="panel" style="margin-top:16px"><h2>'+icon("lock")+' '+esc(t("Security"))+'</h2>'
+ +'<p class="muted small">Client-side gate, not server auth: anyone with this browser profile can bypass UI gates. '
+ +'Protect the device, keep the PIN lock on, and use encrypted backups. GitHub Pages cannot set X-Frame-Options, '
+ +'so clickjacking protection is limited to the CSP frame-ancestors note in SECURITY.md.</p>'
+ +'<label>Session timeout (minutes, 15–480; demo fixed 30)'
+ +'<span class="row" style="gap:8px;flex-wrap:nowrap"><input type="number" id="admTimeout" min="15" max="480" value="'
+ +clamp(AUTH.store.settings.sessionTimeoutMin||120,15,480)+'" style="flex:1;min-width:0">'
+ +'<button class="btn sm primary" data-act="adm-timeout-save">Save</button></span></label>'
+ +'<h3 style="margin-top:16px">Change admin password</h3>'
+ +'<label>Current password<input type="password" id="admCurPass" autocomplete="current-password" style="width:100%"></label>'
+ +'<label style="margin-top:8px">New password (min 10)<input type="password" id="admNewAdminPass" autocomplete="new-password" style="width:100%"></label>'
+ +'<button class="btn primary" data-act="adm-change-pass" style="margin-top:12px">Change password (logs out other sessions)</button>'
+ +'<h3 style="margin-top:16px">Lockouts</h3>'
+ +(Object.keys(AUTH.store.lockouts).length?Object.entries(AUTH.store.lockouts).map(([k,l])=>
+   '<div class="li"><div class="grow mono">'+esc(k)+'</div><span class="dim small">fails '+(l.fails||0)
+   +' · level '+(l.level||0)+(l.lockedUntil&&l.lockedUntil>Date.now()
+     ?" · locked until "+timeFmt(l.lockedUntil):"")+'</span>'
+   +'<button class="btn sm" data-act="adm-unlock" data-id="'+esc(k)+'">Unlock</button></div>').join("")
+  :'<p class="muted small">No lockouts.</p>')
+ +'<h3 style="margin-top:16px">Recent login attempts</h3><div class="list" style="max-height:300px;overflow-y:auto">'
+ +(AUTH.store.attempts.length?AUTH.store.attempts.slice(0,30).map(a=>'<div class="li">'
+   +'<span class="pill '+(a.ok?"g":"r")+'">'+(a.ok?"OK":"FAIL")+'</span>'
+   +'<div class="grow mono">'+esc(a.username)+'</div><span class="dim small">'+esc(a.reason||"")
+   +' · '+dateFmt(a.time)+'</span></div>').join("")
+  :'<p class="muted small">No login attempts recorded yet.</p>')
+ +'</div></section></div></div>';}
+function admGuard(){if(isAdminUser())return true;
+ toast("🔒 Admin Panel actions are admin-only.","crit");
+ trackActivity("denied","Non-admin tried admin action");return false;}
+function handleAdmin(act,id,el){const val=s=>{const n=$(s);return n?n.value:"";};
+ switch(act){
+  case "logout":logout();return true;
+  case "adm-user-create":{if(!admGuard())return true;
+   const username=val("#admNewUser").trim(),name=val("#admNewName").trim(),
+    pass=val("#admNewPass"),plan=val("#admNewPlan"),expiry=val("#admNewExpiry");
+   if(!/^[A-Za-z0-9._-]{3,32}$/.test(username)){
+    toast("⛔ Username must be 3–32 chars: letters, numbers, . _ -","crit");return true;}
+   if(username.toLowerCase()==="demo"||username.toLowerCase()===ADMIN_EMAIL){
+    toast("⛔ That username is reserved.","crit");return true;}
+   if(AUTH.store.users.some(x=>x.username.toLowerCase()===username.toLowerCase())){
+    toast("⛔ Username already exists.","crit");return true;}
+   if(pass.length<8){toast("⛔ User password must be at least 8 characters.","crit");return true;}
+   hashPassword(pass).then(rec=>{
+    AUTH.store.users.push(Object.assign({id:"USR-"+Date.now().toString(36),
+     username,displayName:name||username,plan:plan==="Pro"?"Pro":"Free",
+     expiry:expiry||"",disabled:false,createdAt:Date.now(),lastLogin:null},rec));
+    authSave();audit("Admin created local user "+username+" ("+plan+")");
+    trackActivity("admin","Created user "+username+" ("+plan+")");
+    toast("✅ User created: <b>"+esc(username)+"</b> ("+esc(plan)+")","ok");render(true);});
+   return true;}
+  case "adm-user-save":{if(!admGuard())return true;
+   const x=AUTH.store.users.find(u=>u.id===id);if(!x)return true;
+   x.plan=val("#admPlan-"+id)==="Pro"?"Pro":"Free";x.expiry=val("#admExpiry-"+id)||"";
+   authSave();audit("Admin updated user "+x.username+": plan "+x.plan
+    +(x.expiry?", expiry "+x.expiry:""));
+   trackActivity("admin","Updated user "+x.username+" → "+x.plan);
+   toast("✅ "+esc(x.username)+" → "+esc(x.plan),"ok");render(true);return true;}
+  case "adm-user-toggle":{if(!admGuard())return true;
+   const x=AUTH.store.users.find(u=>u.id===id);if(!x)return true;
+   x.disabled=!x.disabled;
+   if(x.disabled)AUTH.store.sessions=AUTH.store.sessions.filter(s=>s.userKey!==x.id);
+   authSave();audit("Admin "+(x.disabled?"disabled":"enabled")+" user "+x.username);
+   trackActivity("admin",(x.disabled?"Disabled":"Enabled")+" user "+x.username);
+   render(true);return true;}
+  case "adm-user-delete":{if(!admGuard())return true;
+   const x=AUTH.store.users.find(u=>u.id===id);if(!x)return true;
+   if(!confirm("Delete local user "+x.username+"? Their sessions end immediately."))return true;
+   AUTH.store.users=AUTH.store.users.filter(u=>u.id!==id);
+   AUTH.store.sessions=AUTH.store.sessions.filter(s=>s.userKey!==id);
+   authSave();audit("Admin deleted local user "+x.username);
+   trackActivity("admin","Deleted user "+x.username);render(true);return true;}
+  case "adm-user-reset":{if(!admGuard())return true;
+   const x=AUTH.store.users.find(u=>u.id===id);if(!x)return true;
+   const pass=prompt("New password for "+x.username+" (min 8 characters):");
+   if(pass===null)return true;
+   if(pass.length<8){toast("⛔ Password must be at least 8 characters.","crit");return true;}
+   hashPassword(pass).then(rec=>{Object.assign(x,rec);
+    AUTH.store.sessions=AUTH.store.sessions.filter(s=>s.userKey!==x.id);
+    authSave();audit("Admin reset password for user "+x.username+" (sessions invalidated)");
+    trackActivity("admin","Reset password for "+x.username);
+    toast("🔑 Password reset for "+esc(x.username),"ok");render(true);});
+   return true;}
+  case "adm-pay-add":{if(!admGuard())return true;
+   const user=val("#admPayUser").trim(),amount=+val("#admPayAmt");
+   if(!user){toast("⛔ Enter user / payer name.","crit");return true;}
+   if(!(amount>0)){toast("⛔ Amount must be above ₹0.","crit");return true;}
+   AUTH.store.payments.unshift({id:"PAY-"+Date.now().toString(36),
+    user:cleanText(user,80),amount,method:val("#admPayMethod"),
+    date:val("#admPayDate")||new Date().toISOString().slice(0,10),
+    status:val("#admPayStatus"),note:cleanText(val("#admPayNote"),160),
+    createdAt:Date.now()});
+   authSave();audit("Admin added manual payment entry: "+inr(amount)+" from "+user);
+   trackActivity("admin","Payment entry "+inr(amount)+" · "+user);
+   toast("💰 Payment entry added: "+inr(amount),"ok");render(true);return true;}
+  case "adm-pay-delete":{if(!admGuard())return true;
+   AUTH.store.payments=AUTH.store.payments.filter(p=>p.id!==id);authSave();
+   audit("Admin deleted a manual payment entry");render(true);return true;}
+  case "adm-pay-export":{if(!admGuard())return true;
+   const rows=[["date","user","amount_inr","method","status","note"],
+    ...AUTH.store.payments.map(p=>[p.date,p.user,p.amount,p.method,p.status,p.note])];
+   download("aegis-payments-ledger.csv",
+    rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");
+   audit("Admin exported payments ledger CSV ("+AUTH.store.payments.length+" entries)");
+   trackActivity("export","Payments ledger CSV");return true;}
+  case "adm-session-kill":{if(!admGuard())return true;
+   const isSelf=AUTH.session&&AUTH.session.id===id;
+   AUTH.store.sessions=AUTH.store.sessions.filter(s=>s.id!==id);authSave();
+   audit("Admin force-logged-out a local session");
+   trackActivity("admin","Force logout session");
+   if(isSelf)logout("You force-logged-out this session");
+   else render(true);
+   return true;}
+  case "adm-unlock":{if(!admGuard())return true;
+   clearLockout(id);audit("Admin cleared lockout for "+id);render(true);return true;}
+  case "adm-timeout-save":{if(!admGuard())return true;
+   AUTH.store.settings.sessionTimeoutMin=clamp(+val("#admTimeout")||120,15,480);
+   authSave();audit("Admin set session timeout to "
+    +AUTH.store.settings.sessionTimeoutMin+" minutes");
+   toast("⏱ Session timeout: "+AUTH.store.settings.sessionTimeoutMin+" min (applies to new logins)","ok");
+   render(true);return true;}
+  case "adm-change-pass":{if(!admGuard())return true;
+   const cur=val("#admCurPass"),next=val("#admNewAdminPass");
+   if(next.length<10){toast("⛔ New admin password must be at least 10 characters.","crit");return true;}
+   verifyPassword(cur,AUTH.store.admin).then(async ok=>{
+    if(!ok){toast("⛔ Current password is wrong.","crit");
+     recordAttempt(ADMIN_EMAIL,false,"wrong current password on change");return;}
+    AUTH.store.admin=Object.assign({},AUTH.store.admin,await hashPassword(next));
+    AUTH.store.sessions=AUTH.store.sessions.filter(s=>AUTH.session&&s.id===AUTH.session.id);
+    authSave();audit("Admin password changed (other sessions invalidated)");
+    trackActivity("admin","Admin password changed");
+    toast("🔑 Admin password changed. Other sessions logged out.","ok");render(true);});
+   return true;}
+ }
+ return false;}
+
 
 /* ---------- 17. Shell: sidebar, topbar, render ---------- */
 function renderSide(){
  const open=S.incidents.filter(i=>i.status!=="Resolved").length;
  $("#side").innerHTML='<div class="logo"><div class="logo-mark">'+icon("shield",24)+'</div>'
  +'<div class="logo-txt"><b>AEGIS</b><small>Bank Cyber Defense</small></div></div>'
- +PAGES.map(p=>'<button class="nav-btn '+(S.page===p[0]?"on":"")+'" data-nav="'+p[0]+'" aria-current="'+(S.page===p[0])+'">'
+ +PAGES.filter(p=>canAccessPage(p[0])).map(p=>'<button class="nav-btn '+(S.page===p[0]?"on":"")+'" data-nav="'+p[0]+'" aria-current="'+(S.page===p[0])+'">'
    +icon(p[2])+'<span class="nav-label">'+esc(t(p[1]))+'</span>'
    +(p[0]==="incidents"&&open?'<span class="nav-count">'+open+'</span>':"")+((p[0]==="intel"||p[0]==="tools")&&unreadAlerts()?'<span class="nav-count">'+unreadAlerts()+'</span>':"")+'</button>').join("")
  +'<div style="padding:10px 8px"><button class="nav-btn" data-act="collapse" aria-label="Collapse sidebar">'+icon("sliders")+'<span class="nav-label">'+(S.collapsed?"Expand":"Collapse")+' sidebar</span></button></div>'
@@ -3371,8 +3949,12 @@ function renderTop(){
  +'<select data-change="theme" aria-label="Theme">'+[["cyber","Cyber Blue"],["matrix","Matrix Green"],["red","Red Alert"]]
    .map(t=>'<option value="'+t[0]+'"'+(S.theme===t[0]?" selected":"")+'>'+t[1]+'</option>').join("")+'</select>'
  +'<button class="btn sm ghost" data-act="sound-toggle" aria-label="Toggle sound">'+(S.sound?"🔊 Sound on":"🔇 Sound off")+'</button>'
- +'<select data-change="lang" aria-label="Language">'+'<option value="en"'+(S.lang!=="hi"?" selected":"")+'>EN</option>'+'<option value="hi"'+(S.lang==="hi"?" selected":"")+'>हिन्दी</option></select>'+'<select data-change="role" aria-label="Workspace role">'+["Admin","Analyst","Viewer"]
-   .map(r=>'<option'+(S.role===r?" selected":"")+'>'+r+'</option>').join("")+'</select></div>';
+ +'<select data-change="lang" aria-label="Language">'+'<option value="en"'+(S.lang!=="hi"?" selected":"")+'>EN</option>'+'<option value="hi"'+(S.lang==="hi"?" selected":"")+'>हिन्दी</option></select>'
+ +(isAdminUser()?'<select data-change="role" aria-label="Workspace role (admin preview)">'+["Admin","Analyst","Viewer"]
+   .map(r=>'<option'+(S.role===r?" selected":"")+'>'+r+'</option>').join("")+'</select>':"")
+ +(AUTH.session?'<span class="pill '+(AUTH.session.role==="Admin"?"m":AUTH.session.role==="Demo"?"a":"c")+'" title="'+esc(AUTH.session.username)+'">👤 '+esc(AUTH.session.displayName)+' · '+esc(AUTH.session.role)+(AUTH.session.plan&&AUTH.session.role==="User"?" · "+esc(AUTH.session.plan):"")+'</span>'
+   +'<button class="btn sm danger" data-act="logout">⏻ '+esc(t("Logout"))+'</button>':"")
+ +'</div>';
 }
 function animateCounts(){
  if(reduced)return;
@@ -3395,7 +3977,12 @@ function render(keepScroll){
  if(S.page==="reports"&&!S.ui.printView)animateCounts();
  if(keepScroll)window.scrollTo(0,y);
 }
-function go(page){S.page=page;$("#side").classList.remove("open");closeModal();render();
+function go(page){
+ if(AUTH.session&&!canAccessPage(page)){toast("🔒 "+esc(pageTitle(page))
+   +" is not available for "+esc(AUTH.session.role)
+   +(AUTH.session.plan?" ("+esc(AUTH.session.plan)+")":"")+".","crit");
+  trackActivity("denied","Tried to open "+pageTitle(page));return;}
+ S.page=page;trackActivity("module",pageTitle(page));$("#side").classList.remove("open");closeModal();render();
  $("#main").focus({preventScroll:true});window.scrollTo(0,0);audit("Opened "+pageTitle(page));}
 
 /* ---------- 18. Command palette (Ctrl+K) ---------- */
@@ -3404,7 +3991,7 @@ function openPalette(){
  +'<input type="search" id="palInput" placeholder="Jump to a page or run an action…" style="width:100%" aria-label="Command palette search">'
  +'<div id="palList" style="margin-top:10px"></div>'
  +'<p class="dim small">Esc to close · Enter runs the first match</p>');
- const items=[...PAGES.map(p=>({label:"Go to "+p[1],icon:p[2],run:()=>go(p[0])})),
+ const items=[...PAGES.filter(p=>canAccessPage(p[0])).map(p=>({label:"Go to "+p[1],icon:p[2],run:()=>go(p[0])})),
   {label:"Run fraud-wave simulation",icon:"zap",run:()=>{go("simulator");runScenario("fraud-wave");}},
   {label:"Run login-attack simulation",icon:"lock",run:()=>{go("simulator");runScenario("login-attack");}},
   {label:"Export transactions CSV",icon:"download",run:exportFraudCSV},
@@ -3704,7 +4291,7 @@ async function verifyPin(pin){
 let pinAttempts=0,pinIdleTimer=null;
 function pinArmIdle(){
  clearTimeout(pinIdleTimer);
- if(!pinRecord())return;
+ if(!pinRecord()||!(typeof AUTH!=="undefined"&&AUTH.session))return;
  pinIdleTimer=setTimeout(()=>{if(pinRecord())lockApp("auto-locked after 10 minutes idle");},
   10*60*1000);}
 function lockApp(reason){
@@ -3743,8 +4330,7 @@ function pinInit(){
   toast("🧹 Workspace cleared and PIN removed — import a backup or restore the ULB dataset","ok");};
  ["click","keydown","touchstart"].forEach(ev=>
   document.addEventListener(ev,()=>pinArmIdle(),{passive:true}));
- if(pinRecord())lockApp("PIN lock is on for this browser");
- pinArmIdle();}
+ pinArmIdle();} /* PIN lock engages after login (authInit/applySession), not before */
 /* Encrypted backup: AES-GCM-256 + PBKDF2-HMAC-SHA256 (210k iterations).
    Passphrase is never stored. Plain backup remains available with a
    warning — it contains your workspace in readable JSON. */
@@ -3797,6 +4383,7 @@ document.addEventListener("click",e=>{
  const act=el.dataset.act,id=el.dataset.id;
  const tx=()=>S.transactions.find(t=>t.id===id);
  const cust=()=>custById(id);
+ if(/lookup|check|export|download|analyse|analyze/.test(act))trackActivity("tool",act);
  switch(act){
   case "menu":$("#side").classList.toggle("open");break;
   case "collapse":S.collapsed=!S.collapsed;render(true);break;
@@ -3804,8 +4391,8 @@ document.addEventListener("click",e=>{
   case "live-refresh":refreshLive(true);break;
   case "live-layer":LIVE.layer=id;render(true);break;
   case "modal-close":closeModal();break;
-  case "sound-toggle":S.sound=!S.sound;audit("Sound "+(S.sound?"enabled":"disabled"));toast(S.sound?"🔊 Sound effects on":"🔇 Sound effects off");render(true);break;
-  case "role-set":S.role=id;audit("Switched role to "+id);toast("👤 Now acting as <b>"+id+"</b> (workspace role)");render(true);break;
+  case "sound-toggle":if(isDemo()){toast("🔒 DEMO MODE is read-only — settings are disabled.","crit");break;}S.sound=!S.sound;audit("Sound "+(S.sound?"enabled":"disabled"));toast(S.sound?"🔊 Sound effects on":"🔇 Sound effects off");render(true);break;
+  case "role-set":if(!isAdminUser()){toast("🔒 Only the admin can switch workspace role.","crit");trackActivity("denied","Tried role switch");break;}S.role=id;audit("Switched role to "+id);toast("👤 Now acting as <b>"+id+"</b> (workspace role)");render(true);break;
   case "reset-data":resetData();break;
   /* fraud */
   case "fraud-pause":S.ui.paused=!S.ui.paused;audit((S.ui.paused?"Paused":"Resumed")+" ULB dataset replay");render(true);break;
@@ -4206,7 +4793,9 @@ document.addEventListener("click",e=>{
       t.status=t.verdict==="hold"?"Held":t.verdict==="otp"?"OTP Check":"Allowed";}});
     audit("Thresholds updated: OTP ≥ "+otp+", Hold ≥ "+hold+", brute "+S.settings.bruteThreshold+"/"+S.settings.bruteWindowMin+"min, stuffing "+S.settings.stuffingThreshold);
     toast("⚙️ Thresholds applied — OTP ≥ "+otp+", Hold ≥ "+hold,"ok");render(true);break;}
-  default:if(handleTop20(act,id,el))break;
+  default:if(handleAdmin(act,id,el))break;
+   if(handleTop20(act,id,el)){if(/lookup|check|run|analyse|export|download|copy/.test(act))
+     trackActivity("tool",act);break;}
  }
 });
 document.addEventListener("change",e=>{
@@ -4284,14 +4873,15 @@ document.addEventListener("change",e=>{
    inc.timeline.push({time:Date.now(),text:(chk.checked?"✓ ":"↩ ")+inc.checklist[+chk.dataset.check].text});
    audit((chk.checked?"Completed":"Reopened")+" checklist step on "+inc.id);render(true);}return;}
  if(!el)return;const kind=el.dataset.change;
- if(kind==="lang"){S.lang=el.value==="hi"?"hi":"en";markUserData();audit("Language set to "+S.lang);render(true);}
+ if(kind==="adm-act-filter"){S.ui.admActFilter=el.value;render(true);return;}
+ if(kind==="lang"){if(isDemo()){toast("🔒 DEMO MODE is read-only — settings are disabled.","crit");render(true);return;}S.lang=el.value==="hi"?"hi":"en";markUserData();audit("Language set to "+S.lang);render(true);}
  if(kind==="ml-threshold"){S.ui.mlThreshold=+el.value;render(true);}
  if(kind==="playbook"){if(!guard("Analyst","work playbooks")){render(true);return;}
   ensure20();S.playbookTicks[S.ui.playbook]=S.playbookTicks[S.ui.playbook]||{};
   S.playbookTicks[S.ui.playbook][+el.dataset.id]=el.checked;markUserData();
   audit("Playbook "+S.ui.playbook+" step "+(+el.dataset.id+1)+" "+(el.checked?"done":"reopened"));render(true);return;}
- if(kind==="theme"){S.theme=el.value;audit("Theme changed to "+el.value);render(true);}
- if(kind==="role"){S.role=el.value;audit("Switched role to "+el.value);toast("👤 Now acting as <b>"+el.value+"</b> (workspace role)");render(true);}
+ if(kind==="theme"){if(isDemo()){toast("🔒 DEMO MODE is read-only — settings are disabled.","crit");render(true);return;}S.theme=el.value;audit("Theme changed to "+el.value);render(true);}
+ if(kind==="role"){if(!isAdminUser()){toast("🔒 Only the admin can switch workspace role.","crit");render(true);return;}S.role=el.value;audit("Switched role to "+el.value);toast("👤 Now acting as <b>"+el.value+"</b> (workspace role)");render(true);}
  if(kind==="fraud-speed"){S.ui.speed=+el.value;toast("⏩ Replay speed "+el.value+"×");}
  if(kind==="bl-format"){S.ui.blFormat=el.value;render(true);}
  if(kind==="bl-filter"){S.ui.blFilter=el.value;render(true);}
@@ -4341,7 +4931,7 @@ function liveTick(){
  const delay=2600/Math.max(1,S.ui.speed);
  setTimeout(liveTick,delay);
  const clock=$("#clock");if(clock)clock.textContent=timeFmt(Date.now())+" IST";
- if(document.hidden||S.ui.paused||S.mode!=="ulb")return;
+ if(!AUTH.session||document.hidden||S.ui.paused||S.mode!=="ulb")return;
  const asc=[...S.transactions.filter(t=>t.source==="ULB dataset")].sort((a,b)=>a.elapsed-b.elapsed);
  if(!asc.length)return;
  if(S.ui.replayIdx>=asc.length){S.ui.replayIdx=0;addEvent("dataset","Replay restarted from elapsed Day 1","c");}
@@ -4363,7 +4953,7 @@ function liveTick(){
 }
 
 /* ---------- 22. Boot ---------- */
-initState();const restored=loadState();migrateAuditChain();if(restored)audit('Restored saved v3 workspace from this browser');render();liveInit();pinInit();
+initState();const restored=loadState();migrateAuditChain();if(restored)audit('Restored saved v3 workspace from this browser');S.role="Viewer";render();liveInit();pinInit();authInit();
 (function boot(){
  const lines=["> AEGIS core v3 — real anonymised ULB dataset + hourly live-attack layer","> Loading 4,000-row enriched sample (492 fraud = 12.3% vs 0.173% full data)… OK",
   "> Fraud engine + dataset rule ready (REPORT.md evaluated on 284,807 rows)","> Login guard ready (import login events — ULB data has none)",
