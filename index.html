@@ -2546,7 +2546,7 @@ const HI={"Command Center":"कमांड सेंटर","Fraud Detector":"�
 "Admin / local user":"एडमिन / स्थानीय यूज़र","First run — set admin password":"पहली बार — एडमिन पासवर्ड सेट करें",
 "Admin email":"एडमिन ईमेल","New admin password":"नया एडमिन पासवर्ड","Confirm password":"पासवर्ड की पुष्टि करें",
 "Set admin password & enter":"एडमिन पासवर्ड सेट करके प्रवेश करें","Forgot admin password? Local reset…":"एडमिन पासवर्ड भूल गए? स्थानीय रीसेट…",
-"Demo sees read-only demo data only. No imports, exports, settings or admin panel.":"डेमो में केवल रीड-ओनली डेमो डेटा दिखता है। कोई इंपोर्ट, एक्सपोर्ट, सेटिंग या एडमिन पैनल नहीं।",
+"Demo sees read-only demo data only. No imports, exports or settings.":"डेमो में केवल रीड-ओनली डेमो डेटा दिखता है। कोई इंपोर्ट, एक्सपोर्ट या सेटिंग नहीं।",
 "No preset password exists in this public code. Choose 10+ characters; only a salted PBKDF2 hash is stored in this browser.":"इस पब्लिक कोड में कोई प्रीसेट पासवर्ड नहीं है। 10+ अक्षर चुनें; केवल salted PBKDF2 hash इस ब्राउज़र में सेव होता है।",
 "Local accounts only: users, sessions, activity and payments are stored in this browser (no backend). Real multi-user accounts and payment gateways need a backend such as Supabase/Firebase.":"केवल स्थानीय अकाउंट: यूज़र, सेशन, एक्टिविटी और पेमेंट इसी ब्राउज़र में सेव हैं (कोई backend नहीं)। असली multi-user और payment gateway के लिए Supabase/Firebase जैसा backend चाहिए।",
 "Bank Cyber Defense Command Center":"बैंक साइबर डिफेंस कमांड सेंटर","My account":"मेरा अकाउंट",
@@ -3530,7 +3530,7 @@ async function attemptLogin(username,password,remember){
   return {ok:false,error:"This is the ADMIN access page — only the admin email can log in here. Demo/user login is on the normal page."};}
  if(AUTH.entry!=="admin"&&key===ADMIN_EMAIL){
   recordAttempt(uname,false,"admin on normal URL");
-  return {ok:false,error:"Admin login has its own URL: admin.html — please use that page."};}
+  return {ok:false,error:"Invalid username or password."};}
  const locked=lockoutState(key);
  if(locked){const secs=Math.ceil((locked.lockedUntil-Date.now())/1000);
   recordAttempt(uname,false,"locked out");
@@ -3554,9 +3554,9 @@ async function attemptLogin(username,password,remember){
   if(!u){registerFail(key);recordAttempt(uname,false,"unknown user");
    return {ok:false,error:"No account with that username/email in this browser. New here? Use the Sign Up tab."};}
   if(u.disabled){recordAttempt(uname,false,"disabled");
-   return {ok:false,error:"This account is disabled by the admin."};}
+   return {ok:false,error:"This account is disabled. Contact support."};}
   if(u.expiry&&Date.parse(u.expiry)<Date.now()){recordAttempt(uname,false,"plan expired");
-   return {ok:false,error:"Your "+u.plan+" plan expired on "+u.expiry+". Contact the admin."};}
+   return {ok:false,error:"Your "+u.plan+" plan expired on "+u.expiry+". Contact support."};}
   if(!(await verifyPassword(password,u))){
    registerFail(key);recordAttempt(uname,false,"wrong password");
    return {ok:false,error:"Wrong password."};}
@@ -3709,7 +3709,7 @@ function renderLogin(){authLoad();const box=$("#loginCard");if(!box)return;
   }else{
    html+='<div class="login-demo"><b>🎮 '+esc(t("Demo login"))+'</b>'
     +'<div class="mono" style="margin:6px 0">username: <b>demo</b> &nbsp;·&nbsp; password: <b>demo123</b></div>'
-    +'<p class="dim small" style="margin:4px 0 10px">'+esc(t("Demo sees read-only demo data only. No imports, exports, settings or admin panel."))+'</p>'
+    +'<p class="dim small" style="margin:4px 0 10px">'+esc(t("Demo sees read-only demo data only. No imports, exports or settings."))+'</p>'
     +'<button class="btn primary" id="demoLoginBtn" style="width:100%">▶ '+esc(t("Login as Demo"))+'</button></div>'
     +'<div class="login-sep"><span>'+esc(t("Login"))+'</span></div>'
     +'<p class="dim small" style="margin:0 0 8px">'+esc(t("Demo is pre-filled — just click Login to check the demo, or replace with your own ID/password."))+'</p>'
@@ -3718,8 +3718,7 @@ function renderLogin(){authLoad();const box=$("#loginCard");if(!box)return;
     +passField("loginPass","demo123","current-password")+rememberRow+msgRow
     +'<button class="btn primary" id="loginBtn" style="width:100%">🔐 '+esc(t("Login"))+'</button>';
   }
-  html+='<br><a class="login-link" href="admin.html">👑 '+esc(t("Admin? Use the admin URL"))+'</a>'
-   +localNote+langRow;
+  html+=localNote+langRow;
  }
  box.innerHTML=html;
  const msg=m=>{AUTH.loginMsg=m;const el=$("#loginMsg");if(el)el.textContent=m;

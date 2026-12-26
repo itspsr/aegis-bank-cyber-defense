@@ -13,7 +13,7 @@
  */
 'use strict';
 
-const VERSION = 'v3'; /* login routing: admin.html + signup shell */
+const VERSION = 'v4'; /* normal login: no admin traces; retire stale shell */
 const SHELL_CACHE = 'aegis-shell-' + VERSION;
 const DATA_CACHE = 'aegis-data-' + VERSION;
 const CURRENT_CACHES = [SHELL_CACHE, DATA_CACHE];
