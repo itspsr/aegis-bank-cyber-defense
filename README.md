@@ -4,119 +4,88 @@
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/bharatboxcloud)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/Bharatboxcloud)
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
-[![Local tool](https://img.shields.io/badge/LOCAL%20DATA-STAYS%20IN%20YOUR%20BROWSER-cyan.svg)](#-important-limits--read-before-use)
+[![Real data](https://img.shields.io/badge/REAL%20ANONYMISED%20DATA-ULB%202013-green.svg)](#-real-dataset-no-demo-seed)
 
-**A real, working, local-only defensive security tool** — fraud detection, login guarding, phishing checks, log analysis, incident management and training in one cyber command center. Import your own transaction/login/log data and AEGIS analyses it **entirely inside your browser**: no backend, no uploads, no tracking.
-
-> ⚠️ Seed data is simulated (**DEMO – SIMULATED DATA** badge). As soon as you import or add your own data, the badge switches to **LOCAL DATA – STAYS IN YOUR BROWSER** on every page. Never enter real banking credentials/OTP/PIN, and do not import real customer PII.
+**A defensive security command center running on real anonymised bank-fraud data** — fraud detection, login guarding, phishing checks, log analysis, incident management and training in one local-only web app. No backend, no uploads, no tracking: everything runs inside your browser.
 
 **▶️ Live app:** https://itspsr.github.io/aegis-bank-cyber-defense/
+**📊 Full-dataset report:** [REPORT.md](REPORT.md) · **🗂️ Sample data:** [data/ulb-creditcard-sample.csv](data/ulb-creditcard-sample.csv)
 
 ---
 
-## ✨ What's real in v2
+## 📊 Real dataset, no demo seed
 
-- **Persistent workspace** — customers, transactions, login events, incidents, rules, allow/block lists, phishing + log history, settings, academy progress and the audit log are saved in `localStorage` (versioned key `aegis-v2-state`) and survive reloads. Corrupt/old data falls back to the demo seed instead of crashing.
-- **Real data import** (parsed locally, max 5 MB, bad rows skipped and counted, imported text always escaped before rendering):
-  - **Transactions CSV/JSON** in Fraud Detector — scored by the fraud engine + your enabled rules, with factor-by-factor explanations.
-  - **Login events CSV/JSON** in Login Guard — brute-force / credential-stuffing / impossible-travel / new-device detection re-runs over imported + existing events; brute-force accounts auto-lock; block-listed IPs/accounts can never succeed.
-  - **Log files** (`.log` / `.txt` / `.csv`, paste, or samples) — findings and analysis history persist.
-  - Downloadable sample CSV templates are built into both import panels.
-- **Rules actually fire** — enabled Rule Builder rules evaluate every live, manual and imported transaction and can force **Allow / OTP / Hold / Block** (strongest rule wins; the fired rule is shown on the transaction). Back-testing on past data still works.
-- **Thresholds change behaviour** — OTP/hold score lines, brute-force count + window, credential-stuffing account count and lock duration all drive the engines, not just the display.
-- **Full CRUD** — customers (add/edit/delete, freeze/unfreeze), incidents (create, status/priority/assignee, notes, checklists, delete), allow/block lists (block list really blocks matching logins and transactions; allow list lowers risk), rules (create/edit/toggle/delete). Role permissions still enforced (Viewer is read-only).
-- **Workspace backup/restore** — export the full state as JSON; import validates shape/version and asks for confirmation before replacing. Settings also has **Reset to demo data** and **Clear all my data** (with confirmation).
-- **Persistent histories** — phishing checks, log analyses and the audit log (imports, CRUD, rule changes, backup/restore, resets, denied actions) survive reloads.
+Since v3, AEGIS has **no simulated seed data** — no fake customers, transactions, logins or incidents. On first run it loads the real **ULB / Worldline credit-card fraud dataset** (Machine Learning Group, Université Libre de Bruxelles; 284,807 anonymised European card transactions, September 2013, 492 labelled fraud = **0.173%**; licence **DbCL-1.0**; [Kaggle listing](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud)). The badge on every page reads **REAL ANONYMISED DATA – ULB 2013**; once you import or add your own data it flips to **LOCAL DATA – STAYS IN YOUR BROWSER**.
 
-## 📥 Import formats
+- **Enriched sample, disclosed:** the app embeds **4,000 rows — all 492 fraud + 3,508 legitimate (fixed seed 42) = 12.3% fraud vs 0.173% in the full data**. That enrichment is stated wherever sample counts appear; the sample rate is never presented as the real rate. Same sample: [`data/ulb-creditcard-sample.csv`](data/ulb-creditcard-sample.csv) ([column mapping](data/README.md)).
+- **Dataset replay, not a fake live stream:** Fraud Detector replays the real sample rows in elapsed-time order (play/pause/speed). Every row shows the engine verdict **next to its true dataset label** (Fraud/Legit), amounts in **€**, and Day + elapsed clock. Device/location/beneficiary are shown as **“Not in dataset”** — the ULB data is PCA-anonymised (V1–V28), so those factors are never invented.
+- **Honest empty states:** Login Guard, Customer Profiles and Incident Center start empty because the dataset contains no logins, identities or incidents. Import/add your own data and they come alive. Settings offers **Restore ULB dataset** and **Clear all — empty workspace** (no demo seed comes back).
+- **Full-data report built in:** the Reports page and [REPORT.md](REPORT.md) analyse **all 284,807 rows** (file SHA-256 verified: `76274b69…51a89`): amount bands, elapsed-hour fraud rates, anonymised-feature separation, and the explainable AEGIS scoring rule evaluated against true labels — **OTP ≥40: precision 4.94%, recall 71.95%; Hold ≥70: precision 67.57%, recall 15.24%**. Downloadable as Markdown/CSV/JSON, plus a printable view.
+- **Realistic globe:** dotted-landmass Earth (hand-encoded continent outlines, orthographic projection, day/night terminator, atmosphere rim, specular highlight, graticule, stars, DPR-aware, reduced-motion aware, hover to pause). Europe — the dataset origin — is highlighted; markers/arcs are labelled **schematic** because the dataset has no geo locations. No external images or textures.
 
-**Transactions** (Fraud Detector → Import) — header row required for CSV; JSON may be an array of row objects or `{ "transactions": [...] }`. Reasonable header aliases are accepted (`time`, `name`, `value`, `mode`, `city`, `payee`, …).
-
-```csv
-timestamp,customer,amount,channel,device,location,beneficiary
-2026-12-26T10:15:00,Priya Nair,1250,UPI,Pixel 8 · Android,Mumbai,FreshMart Kirana
-2026-12-26T02:40:00,Priya Nair,86000,UPI,Unknown Android,Delhi,Unknown Payee 777
-```
-
-Unknown customers are created automatically; new device/location/beneficiary and rapid-repeat payments are derived from the customer's profile and history.
-
-**Login events** (Login Guard → Import) — JSON array or `{ "logins": [...] }` also works.
-
-```csv
-timestamp,account,ip,device,location,result
-2026-12-26T10:15:00,priya.nair,203.0.113.21,Pixel 8 · Android,Mumbai,success
-2026-12-26T10:16:00,priya.nair,198.51.100.77,Unknown Linux,Unknown,failure
-```
-
-`result` accepts `success`/`failure` (and common synonyms). An optional `password_hash` column enables same-password-across-accounts detection; without it, the same source IP failing across many accounts is flagged instead.
-
-**Logs** (Log Analyzer) — upload `.log` / `.txt` / `.csv`, paste lines, or load a sample.
+The Attack Simulator remains the **only** synthetic-event source, clearly labelled training-only, so the real dataset is never polluted with invented attacks. Academy lessons/quiz also remain.
 
 ## ✨ Modules
 
 | # | Module | What it does |
 |---|--------|--------------|
-| 1 | **Command Center** | KPI cards with sparklines, explained security score (0–100), threat level, rotating globe with animated attack arcs, live event feed, hourly risk + attack-type charts, top 5 risky accounts |
-| 2 | **Fraud Detector** | Live stream + **CSV/JSON import**, factor-by-factor scoring, Allow / OTP check / Hold (thresholds configurable), approve / block / freeze, manual test, search, filters, CSV export |
-| 3 | **Login Guard** | **CSV/JSON import**, brute-force / credential-stuffing / impossible-travel / new-device detection, auto-lock with countdown, allow/block lists that really enforce, session viewer |
-| 4 | **Phishing & Scam Checker** | Text-only URL/SMS/email/UPI analysis: look-alike domains, IP/shortened links, urgency, OTP/PIN requests, fake KYC, lottery bait. Highlighted warning signs, verdict, advice, persistent history. **Pasted links are never opened** |
-| 5 | **Log Analyzer** | Upload/paste/samples; SQL injection, XSS, path traversal, admin probing, command injection, floods, repeated failures — timeline, severity filter, suggested defence, persistent history |
-| 6 | **Attack Simulator** | Training only: fraud wave, login attack, phishing campaign, traffic flood. Fake in-app events only — **zero network traffic** — with timed defence reactions |
-| 7 | **Incident Center** | Create/edit/delete incidents; Open / Investigating / Resolved, priority, assignee, notes, timeline, response checklist per attack type |
-| 8 | **Customer Profiles** | Add/edit/delete customers, masked account numbers, behaviour, devices, risk history, freeze/unfreeze |
-| 9 | **Rule Builder** | `IF amount > 50000 AND new device THEN hold` — create/edit/toggle/delete, back-test, rules fire on live + manual + imported transactions |
-| 10 | **Reports** | Daily/weekly summaries with charts, CSV + JSON export, printable view |
-| 11 | **Academy** | Bank-fraud lessons + scored quiz, progress saved |
-| 12 | **Settings & Roles** | Admin / Analyst / Viewer permissions, audit log, thresholds, themes, optional sound, **backup export/import**, reset/clear data |
+| 1 | **Command Center** | Sample/full-data KPIs with enrichment disclosure, explained security score, realistic Europe-highlighted globe, event feed, full-data elapsed-hour fraud chart, verdict mix, top-5 riskiest transactions |
+| 2 | **Fraud Detector** | ULB dataset replay (play/pause/speed) + your imported UPI/card/net-banking/ATM data; factor-by-factor scoring (dataset rule for ULB rows), Allow/OTP/Hold, engine-vs-label, approve/block (saved as local overrides), manual test, search/filters, CSV export |
+| 3 | **Login Guard** | Starts empty (no logins in ULB data). Import login events → brute-force, credential-stuffing, impossible-travel, new-device detection, auto-lock countdowns, allow/block lists, sessions |
+| 4 | **Phishing & Scam Checker** | Text-only URL/SMS/email/UPI analysis with highlighted warning signs — **pasted links are never opened** |
+| 5 | **Log Analyzer** | Upload/paste/sample logs → SQLi, XSS, traversal, probing, flood, auth-failure findings with suggested defences |
+| 6 | **Attack Simulator** | Training-only synthetic scenarios with timed defence reactions; zero network traffic |
+| 7 | **Incident Center** | Starts empty; incidents from your actions/simulations/imports, with priority, assignee, notes, checklists |
+| 8 | **Customer Profiles** | Starts empty (anonymised cohort has no identities); add/import customers, masked accounts, freeze/unfreeze |
+| 9 | **Rule Builder** | IF → THEN rules that actually fire on dataset/manual/imported transactions; back-test before enabling |
+| 10 | **Reports** | Full-284,807-row ULB report + workspace sample summary, charts, Markdown/CSV/JSON export, printable view |
+| 11 | **Academy** | Bank-fraud lessons + scored quiz |
+| 12 | **Settings & Roles** | Admin/Analyst/Viewer permissions, thresholds that drive engines, themes, sound, audit log, backup/restore, Restore ULB / Clear-all |
 
-## 🎨 Experience
+## 💾 Persistence & your data
 
-- Deep navy-black HUD: animated hex grid, particles, scan lines, glassmorphism, glowing borders, angled corners, HUD brackets
-- Neon cyan + magenta, green/amber/red risk colours; Orbitron / Rajdhani / JetBrains Mono
-- Skippable boot screen, radar sweep, glitch on critical alerts, counting numbers, live ticker
-- Collapsible sidebar, command palette (**Ctrl+K**), toast alerts, optional sound (off by default)
-- Themes: **Cyber Blue**, **Matrix Green**, **Red Alert**; responsive, keyboard accessible, reduced-motion aware
+- Versioned `localStorage` store (`aegis-v3-state`). The ULB sample is re-derived from embedded rows on load — only your imported/added data, settings, histories, audit log and approve/block overrides on dataset rows are saved. Everything survives reloads; nothing is uploaded.
+- **v2 note:** v2 demo-era state/backups are intentionally **not migrated** — v3 starts from the real ULB dataset. Export a v2 backup before upgrading if you need old demo data.
+- **Import formats** (parsed locally, max 5 MB, bad rows skipped/counted, imported text escaped):
+  - Transactions CSV/JSON: `timestamp,customer,amount,channel,device,location,beneficiary` — plus optional `label,elapsed_seconds,v14` for ULB-format rows (scored by the dataset engine).
+  - Login events CSV/JSON: `timestamp,account,ip,device,location,result`.
+  - Logs: `.log` / `.txt` / `.csv` upload or paste.
+- **Backup/restore:** full-workspace JSON export; import validates app/version/shape and confirms before replacing.
 
 ## 🚀 Run it
 
-No build step, no backend, no dependencies:
+No build step, no backend:
 
 ```bash
-open index.html                 # just open the file, or
-python3 -m http.server 8000     # then visit http://localhost:8000
+open index.html
+# or
+python3 -m http.server 8000   # then http://localhost:8000
 ```
 
-Or use the [live app](https://itspsr.github.io/aegis-bank-cyber-defense/). Note: `localStorage` is per browser/origin, so data saved on the live site and data saved from a local file are separate workspaces — use Settings → Export/Import backup JSON to move between them.
-
-## 🧠 How detection works
-
-Detection engines are modular, commented and UI-free inside `index.html` (Fraud / Login / Phishing / Log / Rules), with one shared persisted state store:
-
-- **Fraud scoring** — amount vs. customer average, new device, new location, odd hour, rapid repeats, new beneficiary, high-value line, allow/block lists, then your enabled rules. Every score is explained factor by factor.
-- **Login guard** — sliding-window brute-force counting (configurable count/window), credential stuffing (same password hash or same source IP across accounts), impossible travel, new devices, block-list enforcement, auto-lock.
-- **Phishing analysis** — text-only; links are inspected as characters and **never fetched, opened or resolved**.
-- **Log analysis** — pattern detection with a suggested defence per finding.
+Or use the [live app](https://itspsr.github.io/aegis-bank-cyber-defense/).
 
 ## ⚠️ Important limits — read before use
 
-- **Defensive and local only.** AEGIS is **not connected to any real bank** and cannot monitor real banking systems — that would require the bank's own permission and APIs. It analyses only data you import or type, plus its simulated seed stream.
-- It **never scans, contacts, fetches or attacks real systems**, and never opens pasted links. The only network request is Google Fonts. The Attack Simulator creates fake in-app events only.
-- Imported/added data stays **only in your browser's localStorage** — anyone with access to that browser profile can read it, and clearing site data deletes it (export a backup first). **Do not import real customer PII** or enter real credentials/OTP/PIN.
-- Detection is transparent rule-based analysis, **not** a production fraud/ML model or a substitute for a bank's SOC. A "low risk" verdict is never a guarantee of safety.
-- In a real fraud emergency in India: call your bank, dial **1930**, and report at cybercrime.gov.in.
+- **2013, Europe, two days, PCA-anonymised.** Do not generalise fraud rates or patterns to today's payments (especially not UPI/India). V1–V28 meanings are undisclosed; there is no customer/device/location/merchant information.
+- **Elapsed time only** — exact clock times are unpublished; “hour” means elapsed-time hour.
+- **Enriched sample** — 12.3% fraud in-app vs 0.173% full data. Always use [REPORT.md](REPORT.md) full-data numbers when quoting.
+- **Teaching baseline, not a production model.** The explainable rule's full-data precision/recall are published above and in REPORT.md.
+- **Not connected to any real bank.** AEGIS never scans, contacts or attacks real systems, never opens pasted links, and must not be used for decisions about real people or payments.
+- **Never enter real banking credentials/OTP/PIN**, and do not import real customer PII. In a real fraud emergency in India: call your bank, dial **1930**, report at cybercrime.gov.in.
 
 ## 🤝 Support
 
-AEGIS is free and open source. If it helped you learn, teach or prototype bank cyber defence, consider supporting development:
+AEGIS is free and open source. If it helped you learn or teach bank cyber defence:
 
 - ♥ [GitHub Sponsors](https://github.com/sponsors/itspsr)
 - ☕ [Ko-fi](https://ko-fi.com/bharatboxcloud)
 - 🍵 [Buy Me a Coffee](https://buymeacoffee.com/Bharatboxcloud)
 
-## 📄 License
+## 📄 License & attribution
 
-[MIT](LICENSE) © Pratik Kumar ([@itspsr](https://github.com/itspsr))
+Code: [MIT](LICENSE) © Pratik Kumar ([@itspsr](https://github.com/itspsr)).
+Dataset: Machine Learning Group – ULB / Worldline credit-card fraud dataset, **DbCL-1.0** — see [data/README.md](data/README.md).
 
 ---
 
-**Keywords:** bank cyber security, fraud detection, phishing checker, login guard, brute force detection, log analyzer, SQL injection detection, XSS detection, incident response, security operations center, SOC dashboard, UPI fraud, scam checker, cyber defence training, local-first security tool
+**Keywords:** bank cyber security, fraud detection, ULB credit card fraud dataset, phishing checker, login guard, log analyzer, incident response, SOC dashboard, UPI fraud, scam checker, cyber defence training
