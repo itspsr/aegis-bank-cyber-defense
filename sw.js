@@ -13,7 +13,7 @@
  */
 'use strict';
 
-const VERSION = 'v4'; /* normal login: no admin traces; retire stale shell */
+const VERSION = 'v5'; /* agent discovery: llms.txt link + meta description */
 const SHELL_CACHE = 'aegis-shell-' + VERSION;
 const DATA_CACHE = 'aegis-data-' + VERSION;
 const CURRENT_CACHES = [SHELL_CACHE, DATA_CACHE];

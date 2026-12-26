@@ -172,6 +172,33 @@ Stop with `Ctrl+C`, then `docker compose down`. (Tiny `Dockerfile` + `docker-com
 - **Internet needed for:** fresh threat feeds, Google Fonts, the Password Breach Checker (hash-prefix lookup) and the Domain Security Checker (DNS lookup). Everything else — fraud detector, phishing/UPI/header checkers, log analyzer, blocklist, ML model, reports — runs fully locally in your browser.
 - **No native `.exe` / `.dmg` / AppImage yet.** The PWA install (method 2) is the app-like option today; Tauri/Electron packaging is a possible future phase, not a current download.
 
+## 🤖 For AI agents (MCP)
+
+AI agents can query AEGIS threat intel directly via a **zero-dependency MCP
+server** (Node ≥ 18, no `npm install`):
+
+```bash
+node mcp/aegis-mcp-server.mjs
+```
+
+```json
+{
+  "mcpServers": {
+    "aegis": {
+      "command": "node",
+      "args": ["/path/to/aegis-bank-cyber-defense/mcp/aegis-mcp-server.mjs"]
+    }
+  }
+}
+```
+
+10 read-only tools: feed status, indicator lookup, IP reputation, CVE patch
+priority, India threats, breach search, phishing check, recent claimed
+victims, security news, blocklist sources. Public data only — no
+admin/user/payment data, phishing indicators defanged, pasted URLs never
+fetched. Full guide: [mcp/README.md](mcp/README.md). Agents can also read
+[llms.txt](llms.txt) and [openapi.json](openapi.json) on the live site.
+
 ## ⚠️ Important limits — read before use
 
 - **2013, Europe, two days, PCA-anonymised.** Do not generalise fraud rates or patterns to today's payments (especially not UPI/India). V1–V28 meanings are undisclosed; there is no customer/device/location/merchant information.

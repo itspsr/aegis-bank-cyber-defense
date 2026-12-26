@@ -1,0 +1,54 @@
+# AEGIS – Bank Cyber Defense Command Center
+
+> Defensive security command center (free, open source, MIT) running on real
+> anonymised bank-fraud data (ULB/Worldline credit-card dataset, 2013) plus
+> 19 public threat-intelligence feeds refreshed hourly. Static web app —
+> no backend; user data stays in the browser. Defensive use only: it never
+> scans, contacts, or attacks real systems, and pasted links are never opened.
+
+Live app: https://itspsr.github.io/aegis-bank-cyber-defense/
+Source: https://github.com/itspsr/aegis-bank-cyber-defense
+
+## For AI agents
+
+- MCP server (recommended): zero-dependency Node >= 18 stdio server in the
+  repo at `mcp/aegis-mcp-server.mjs`. Run `node mcp/aegis-mcp-server.mjs`.
+  Tools: aegis_feed_status, aegis_lookup_indicator, aegis_ip_reputation,
+  aegis_cve_patch_priority, aegis_india_threats, aegis_breach_search,
+  aegis_phishing_check, aegis_recent_victims, aegis_security_news,
+  aegis_blocklist_sources. Read-only public data; phishing indicators are
+  defanged; ransomware victims are unverified leak-site claims.
+  Setup guide: https://github.com/itspsr/aegis-bank-cyber-defense/blob/main/mcp/README.md
+- Public data endpoint (JSON, hourly): https://itspsr.github.io/aegis-bank-cyber-defense/data/live-attacks.json
+  Contains feed registry/status, totals, recent claimed victims, KEV/EPSS/CVSS
+  CVE watch, IP/CIDR indicator index, phishing domain sample (defanged),
+  recent breaches (Have I Been Pwned, CC BY 4.0), and security headlines.
+  Schema described in openapi.json.
+- OpenAPI description: https://itspsr.github.io/aegis-bank-cyber-defense/openapi.json
+- Demo login (public, read-only demo data): username `demo`, password `demo123`
+  on the live app. Demo cannot import/export or change settings.
+
+## Modules
+
+Command Center (live attack globe + India panel), Fraud Detector (ULB replay
++ ML model), Login Guard, Phishing Checker, Log Analyzer, Attack Simulator
+(training only), Incident Center (playbooks + MITRE ATT&CK), Customer
+Profiles, Rule Builder, Reports, Academy, Blocklist/Firewall (rule generator
+for your own/authorised server only), Threat Intel (indicator lookup, IP
+reputation, CVE patch priority, breach watch), SOC Tools (UPI checker,
+password breach check via k-anonymity, email header analyzer, domain
+security, typosquat monitor, hash tool, Sigma/YARA generator, SOC briefing).
+
+## Honest limits
+
+- Lookup/phishing sets are capped samples; "not listed" never means safe.
+- Ransomware victims are unverified claims. Tor listing = anonymity, not malice.
+- Fraud data is 2013 European card data, enriched sample in-app; see REPORT.md.
+- Accounts/payments/activity in the web app are local to one browser (no backend).
+
+## Docs
+
+- README: https://github.com/itspsr/aegis-bank-cyber-defense#readme
+- Dataset report: https://github.com/itspsr/aegis-bank-cyber-defense/blob/main/REPORT.md
+- Security policy: https://github.com/itspsr/aegis-bank-cyber-defense/blob/main/SECURITY.md
+- MCP guide: https://github.com/itspsr/aegis-bank-cyber-defense/blob/main/mcp/README.md
