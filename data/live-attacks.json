@@ -1,26 +1,26 @@
 {
- "generated_at": "2026-12-26T18:13:39+00:00",
+ "generated_at": "2026-12-26T18:20:08+00:00",
  "note": "Claimed ransomware victims are unverified leak-site claims (ransomware.live), not confirmed breaches. C2 counts are online botnet command-and-control servers (abuse.ch Feodo Tracker). KEV = CISA Known Exploited Vulnerabilities.",
  "sources": {
   "ransomware_live": {
    "ok": true,
-   "fetched_at": "2026-12-26T18:13:39+00:00",
-   "count": 1083
+   "fetched_at": "2026-12-26T18:20:08+00:00",
+   "count": 200
   },
   "feodo_tracker": {
    "ok": true,
-   "fetched_at": "2026-12-26T18:13:39+00:00",
+   "fetched_at": "2026-12-26T18:20:08+00:00",
    "count": 5
   },
   "cisa_kev": {
    "ok": true,
-   "fetched_at": "2026-12-26T18:13:39+00:00",
+   "fetched_at": "2026-12-26T18:20:08+00:00",
    "count": 1867
   }
  },
  "totals": {
-  "victims_24h": 41,
-  "victims_7d": 398,
+  "victims_24h": 14,
+  "victims_7d": 111,
   "c2_online": 1,
   "c2_total": 5,
   "kev_7d": 6,
@@ -32,375 +32,159 @@
    "name": "United States",
    "lat": 39.8,
    "lon": -98.6,
-   "victims": 163,
+   "victims": 39,
    "c2": 1,
-   "total": 164
+   "total": 40
   },
   {
    "code": "??",
    "name": "Unknown",
    "lat": null,
    "lon": null,
-   "victims": 50,
+   "victims": 25,
    "c2": 0,
-   "total": 50
-  },
-  {
-   "code": "DE",
-   "name": "Germany",
-   "lat": 51.1,
-   "lon": 10.4,
-   "victims": 26,
-   "c2": 0,
-   "total": 26
-  },
-  {
-   "code": "GB",
-   "name": "United Kingdom",
-   "lat": 54.0,
-   "lon": -2.5,
-   "victims": 12,
-   "c2": 0,
-   "total": 12
-  },
-  {
-   "code": "CA",
-   "name": "Canada",
-   "lat": 56.1,
-   "lon": -106.3,
-   "victims": 10,
-   "c2": 0,
-   "total": 10
-  },
-  {
-   "code": "CH",
-   "name": "Switzerland",
-   "lat": 46.8,
-   "lon": 8.2,
-   "victims": 10,
-   "c2": 0,
-   "total": 10
-  },
-  {
-   "code": "AU",
-   "name": "Australia",
-   "lat": -25.3,
-   "lon": 133.8,
-   "victims": 8,
-   "c2": 0,
-   "total": 8
-  },
-  {
-   "code": "ES",
-   "name": "Spain",
-   "lat": 40.2,
-   "lon": -3.6,
-   "victims": 8,
-   "c2": 0,
-   "total": 8
-  },
-  {
-   "code": "FR",
-   "name": "France",
-   "lat": 46.6,
-   "lon": 2.5,
-   "victims": 7,
-   "c2": 0,
-   "total": 7
-  },
-  {
-   "code": "MX",
-   "name": "Mexico",
-   "lat": 23.6,
-   "lon": -102.6,
-   "victims": 7,
-   "c2": 0,
-   "total": 7
-  },
-  {
-   "code": "NL",
-   "name": "Netherlands",
-   "lat": 52.2,
-   "lon": 5.3,
-   "victims": 7,
-   "c2": 0,
-   "total": 7
+   "total": 25
   },
   {
    "code": "TW",
    "name": "Taiwan",
    "lat": 23.7,
    "lon": 121.0,
-   "victims": 6,
+   "victims": 8,
    "c2": 0,
-   "total": 6
+   "total": 8
+  },
+  {
+   "code": "CA",
+   "name": "Canada",
+   "lat": 56.1,
+   "lon": -106.3,
+   "victims": 5,
+   "c2": 0,
+   "total": 5
+  },
+  {
+   "code": "DE",
+   "name": "Germany",
+   "lat": 51.1,
+   "lon": 10.4,
+   "victims": 3,
+   "c2": 0,
+   "total": 3
   },
   {
    "code": "BR",
    "name": "Brazil",
    "lat": -14.2,
    "lon": -51.9,
-   "victims": 5,
+   "victims": 2,
    "c2": 0,
-   "total": 5
+   "total": 2
   },
   {
-   "code": "IN",
-   "name": "India",
-   "lat": 21.1,
-   "lon": 78.4,
-   "victims": 5,
+   "code": "ES",
+   "name": "Spain",
+   "lat": 40.2,
+   "lon": -3.6,
+   "victims": 2,
    "c2": 0,
-   "total": 5
+   "total": 2
   },
   {
-   "code": "NZ",
-   "name": "New Zealand",
-   "lat": -41.8,
-   "lon": 172.8,
-   "victims": 5,
+   "code": "GB",
+   "name": "United Kingdom",
+   "lat": 54.0,
+   "lon": -2.5,
+   "victims": 2,
    "c2": 0,
-   "total": 5
-  },
-  {
-   "code": "PH",
-   "name": "Philippines",
-   "lat": 12.9,
-   "lon": 121.8,
-   "victims": 5,
-   "c2": 0,
-   "total": 5
-  },
-  {
-   "code": "AE",
-   "name": "UAE",
-   "lat": 24.2,
-   "lon": 54.3,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "AR",
-   "name": "Argentina",
-   "lat": -38.4,
-   "lon": -63.6,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "BE",
-   "name": "Belgium",
-   "lat": 50.6,
-   "lon": 4.6,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "CN",
-   "name": "China",
-   "lat": 35.0,
-   "lon": 104.9,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
+   "total": 2
   },
   {
    "code": "ID",
    "name": "Indonesia",
    "lat": -2.2,
    "lon": 118.0,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "IT",
-   "name": "Italy",
-   "lat": 42.8,
-   "lon": 12.8,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "MY",
-   "name": "Malaysia",
-   "lat": 4.2,
-   "lon": 102.2,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "SG",
-   "name": "Singapore",
-   "lat": 1.35,
-   "lon": 103.8,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "TH",
-   "name": "Thailand",
-   "lat": 15.9,
-   "lon": 101.0,
-   "victims": 3,
-   "c2": 0,
-   "total": 3
-  },
-  {
-   "code": "CO",
-   "name": "Colombia",
-   "lat": 4.6,
-   "lon": -74.1,
    "victims": 2,
    "c2": 0,
    "total": 2
+  },
+  {
+   "code": "IN",
+   "name": "India",
+   "lat": 21.1,
+   "lon": 78.4,
+   "victims": 2,
+   "c2": 0,
+   "total": 2
+  },
+  {
+   "code": "MX",
+   "name": "Mexico",
+   "lat": 23.6,
+   "lon": -102.6,
+   "victims": 2,
+   "c2": 0,
+   "total": 2
+  },
+  {
+   "code": "NL",
+   "name": "Netherlands",
+   "lat": 52.2,
+   "lon": 5.3,
+   "victims": 2,
+   "c2": 0,
+   "total": 2
+  },
+  {
+   "code": "AE",
+   "name": "UAE",
+   "lat": 24.2,
+   "lon": 54.3,
+   "victims": 1,
+   "c2": 0,
+   "total": 1
+  },
+  {
+   "code": "AU",
+   "name": "Australia",
+   "lat": -25.3,
+   "lon": 133.8,
+   "victims": 1,
+   "c2": 0,
+   "total": 1
+  },
+  {
+   "code": "CH",
+   "name": "Switzerland",
+   "lat": 46.8,
+   "lon": 8.2,
+   "victims": 1,
+   "c2": 0,
+   "total": 1
+  },
+  {
+   "code": "CN",
+   "name": "China",
+   "lat": 35.0,
+   "lon": 104.9,
+   "victims": 1,
+   "c2": 0,
+   "total": 1
+  },
+  {
+   "code": "FR",
+   "name": "France",
+   "lat": 46.6,
+   "lon": 2.5,
+   "victims": 1,
+   "c2": 0,
+   "total": 1
   },
   {
    "code": "IL",
    "name": "Israel",
    "lat": 31.0,
    "lon": 34.9,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "NO",
-   "name": "Norway",
-   "lat": 64.6,
-   "lon": 11.5,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "PL",
-   "name": "Poland",
-   "lat": 51.9,
-   "lon": 19.4,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "RU",
-   "name": "Russia",
-   "lat": 60.0,
-   "lon": 90.0,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "TR",
-   "name": "Türkiye",
-   "lat": 39.0,
-   "lon": 35.2,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "VE",
-   "name": "Venezuela",
-   "lat": 6.4,
-   "lon": -66.6,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "VN",
-   "name": "Vietnam",
-   "lat": 14.1,
-   "lon": 108.3,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "ZA",
-   "name": "South Africa",
-   "lat": -29.0,
-   "lon": 24.7,
-   "victims": 2,
-   "c2": 0,
-   "total": 2
-  },
-  {
-   "code": "AT",
-   "name": "Austria",
-   "lat": 47.6,
-   "lon": 14.1,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "BO",
-   "name": "Bolivia",
-   "lat": -16.3,
-   "lon": -63.6,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "CR",
-   "name": "Costa Rica",
-   "lat": 9.7,
-   "lon": -84.0,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "CZ",
-   "name": "Czechia",
-   "lat": 49.8,
-   "lon": 15.5,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "EC",
-   "name": "Ecuador",
-   "lat": -1.8,
-   "lon": -78.2,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "FI",
-   "name": "Finland",
-   "lat": 64.0,
-   "lon": 26.0,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "GR",
-   "name": "Greece",
-   "lat": 39.1,
-   "lon": 21.8,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "HU",
-   "name": "Hungary",
-   "lat": 47.2,
-   "lon": 19.5,
    "victims": 1,
    "c2": 0,
    "total": 1
@@ -415,28 +199,10 @@
    "total": 1
   },
   {
-   "code": "JP",
-   "name": "Japan",
-   "lat": 36.2,
-   "lon": 138.3,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
    "code": "KR",
    "name": "South Korea",
    "lat": 36.5,
    "lon": 127.9,
-   "victims": 1,
-   "c2": 0,
-   "total": 1
-  },
-  {
-   "code": "LK",
-   "name": "Sri Lanka",
-   "lat": 7.9,
-   "lon": 80.8,
    "victims": 1,
    "c2": 0,
    "total": 1
@@ -451,10 +217,28 @@
    "total": 1
   },
   {
-   "code": "NG",
-   "name": "Nigeria",
-   "lat": 9.1,
-   "lon": 8.7,
+   "code": "MY",
+   "name": "Malaysia",
+   "lat": 4.2,
+   "lon": 102.2,
+   "victims": 1,
+   "c2": 0,
+   "total": 1
+  },
+  {
+   "code": "NO",
+   "name": "Norway",
+   "lat": 64.6,
+   "lon": 11.5,
+   "victims": 1,
+   "c2": 0,
+   "total": 1
+  },
+  {
+   "code": "PH",
+   "name": "Philippines",
+   "lat": 12.9,
+   "lon": 121.8,
    "victims": 1,
    "c2": 0,
    "total": 1
@@ -469,227 +253,43 @@
    "total": 1
   },
   {
-   "code": "PT",
-   "name": "Portugal",
-   "lat": 39.6,
-   "lon": -8.0,
+   "code": "PL",
+   "name": "Poland",
+   "lat": 51.9,
+   "lon": 19.4,
    "victims": 1,
    "c2": 0,
    "total": 1
   },
   {
-   "code": "RO",
-   "name": "Romania",
-   "lat": 45.9,
-   "lon": 25.0,
+   "code": "PR",
+   "name": "Puerto Rico",
+   "lat": 18.2,
+   "lon": -66.5,
    "victims": 1,
    "c2": 0,
    "total": 1
   },
   {
-   "code": "SE",
-   "name": "Sweden",
-   "lat": 62.2,
-   "lon": 15.0,
+   "code": "TR",
+   "name": "Türkiye",
+   "lat": 39.0,
+   "lon": 35.2,
    "victims": 1,
    "c2": 0,
    "total": 1
   },
   {
-   "code": "TZ",
-   "name": "Tanzania",
-   "lat": -6.4,
-   "lon": 34.9,
+   "code": "VN",
+   "name": "Vietnam",
+   "lat": 14.1,
+   "lon": 108.3,
    "victims": 1,
    "c2": 0,
    "total": 1
   }
  ],
  "recent_victims": [
-  {
-   "victim": "The Standard Club",
-   "group": "qilin",
-   "country": "GB",
-   "country_name": "United Kingdom",
-   "date": "2026-12-26",
-   "activity": "Financial Services"
-  },
-  {
-   "victim": "FIBONA GmbH",
-   "group": "payload",
-   "country": "DE",
-   "country_name": "Germany",
-   "date": "2026-12-26",
-   "activity": "Hospitality"
-  },
-  {
-   "victim": "RKM-Arens Anlagenbau GmbH + Uhlig Wel-Cor GmbH",
-   "group": "payload",
-   "country": "DE",
-   "country_name": "Germany",
-   "date": "2026-12-26",
-   "activity": "Manufacturing"
-  },
-  {
-   "victim": "Lahntechnik GmbH",
-   "group": "payload",
-   "country": "DE",
-   "country_name": "Germany",
-   "date": "2026-12-26",
-   "activity": "Manufacturing"
-  },
-  {
-   "victim": "Melimu",
-   "group": "thegentlemen",
-   "country": "FI",
-   "country_name": "Finland",
-   "date": "2026-12-26",
-   "activity": "Education"
-  },
-  {
-   "victim": "Licking Heights Local School District",
-   "group": "thegentlemen",
-   "country": "US",
-   "country_name": "United States",
-   "date": "2026-12-26",
-   "activity": "Education"
-  },
-  {
-   "victim": "Secure America",
-   "group": "thegentlemen",
-   "country": "US",
-   "country_name": "United States",
-   "date": "2026-12-26",
-   "activity": "Technology"
-  },
-  {
-   "victim": "Lumos Nigeria",
-   "group": "thegentlemen",
-   "country": "NG",
-   "country_name": "Nigeria",
-   "date": "2026-12-26",
-   "activity": "Energy & Utilities"
-  },
-  {
-   "victim": "Lueder Larkin Hunter",
-   "group": "thegentlemen",
-   "country": "US",
-   "country_name": "United States",
-   "date": "2026-12-26",
-   "activity": "Professional Services"
-  },
-  {
-   "victim": "Citrus Grande Hotel Pattaya",
-   "group": "thegentlemen",
-   "country": "TH",
-   "country_name": "Thailand",
-   "date": "2026-12-26",
-   "activity": "Hospitality"
-  },
-  {
-   "victim": "Blue Stone",
-   "group": "thegentlemen",
-   "country": "AU",
-   "country_name": "Australia",
-   "date": "2026-12-26",
-   "activity": "Education"
-  },
-  {
-   "victim": "Calbee America",
-   "group": "thegentlemen",
-   "country": "US",
-   "country_name": "United States",
-   "date": "2026-12-26",
-   "activity": "Retail & E-Commerce"
-  },
-  {
-   "victim": "RD Logic",
-   "group": "thegentlemen",
-   "country": "RO",
-   "country_name": "Romania",
-   "date": "2026-12-26",
-   "activity": "Technology"
-  },
-  {
-   "victim": "Medizinisches Versorgungszentrum Laim",
-   "group": "thegentlemen",
-   "country": "DE",
-   "country_name": "Germany",
-   "date": "2026-12-26",
-   "activity": "Healthcare"
-  },
-  {
-   "victim": "Groupe Isautier",
-   "group": "thegentlemen",
-   "country": "??",
-   "country_name": "Unknown",
-   "date": "2026-12-26",
-   "activity": "Agriculture and Food Production"
-  },
-  {
-   "victim": "firstmethodistplano",
-   "group": "qilin",
-   "country": "US",
-   "country_name": "United States",
-   "date": "2026-12-26",
-   "activity": "Healthcare"
-  },
-  {
-   "victim": "Afirme seguros MX",
-   "group": "Exodus",
-   "country": "MX",
-   "country_name": "Mexico",
-   "date": "2026-12-26",
-   "activity": "Financial Services"
-  },
-  {
-   "victim": "GNP Aseguradora mexicana",
-   "group": "Exodus",
-   "country": "MX",
-   "country_name": "Mexico",
-   "date": "2026-12-26",
-   "activity": "Financial Services"
-  },
-  {
-   "victim": "Seguros Banorte",
-   "group": "Exodus",
-   "country": "MX",
-   "country_name": "Mexico",
-   "date": "2026-12-26",
-   "activity": "Financial Services"
-  },
-  {
-   "victim": "DOCENTES CONALEP TAMAULIPAS",
-   "group": "Exodus",
-   "country": "MX",
-   "country_name": "Mexico",
-   "date": "2026-12-26",
-   "activity": "Education"
-  },
-  {
-   "victim": "aguakan",
-   "group": "Exodus",
-   "country": "MX",
-   "country_name": "Mexico",
-   "date": "2026-12-26",
-   "activity": "Energy & Utilities"
-  },
-  {
-   "victim": "MIA AGS",
-   "group": "Exodus",
-   "country": "MX",
-   "country_name": "Mexico",
-   "date": "2026-12-26",
-   "activity": "Energy & Utilities"
-  },
-  {
-   "victim": "Poder Judicial de baja california",
-   "group": "Exodus",
-   "country": "MX",
-   "country_name": "Mexico",
-   "date": "2026-12-26",
-   "activity": "Government & Defense"
-  },
   {
    "victim": "Cognex Corporation",
    "group": "takahashi",
@@ -715,20 +315,36 @@
    "activity": "Healthcare"
   },
   {
-   "victim": "akgun.com.tr",
-   "group": "lockbit5",
-   "country": "TR",
-   "country_name": "Türkiye",
+   "victim": "arkade.in",
+   "group": "blackout",
+   "country": "IN",
+   "country_name": "India",
    "date": "2026-12-26",
-   "activity": "Healthcare"
+   "activity": "Retail & E-Commerce"
   },
   {
-   "victim": "edkmonline.com",
+   "victim": "durq.com.tw",
    "group": "lockbit5",
-   "country": "PK",
-   "country_name": "Pakistan",
+   "country": "TW",
+   "country_name": "Taiwan",
    "date": "2026-12-26",
-   "activity": "Professional Services"
+   "activity": "Manufacturing"
+  },
+  {
+   "victim": "southhills.edu",
+   "group": "lockbit5",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-26",
+   "activity": "Education"
+  },
+  {
+   "victim": "amparomercadogourmet.com",
+   "group": "lockbit5",
+   "country": "BR",
+   "country_name": "Brazil",
+   "date": "2026-12-26",
+   "activity": "Retail & E-Commerce"
   },
   {
    "victim": "partexstargroup.com",
@@ -745,6 +361,174 @@
    "country_name": "Unknown",
    "date": "2026-12-26",
    "activity": "Energy & Utilities"
+  },
+  {
+   "victim": "edkmonline.com",
+   "group": "lockbit5",
+   "country": "PK",
+   "country_name": "Pakistan",
+   "date": "2026-12-26",
+   "activity": "Professional Services"
+  },
+  {
+   "victim": "akgun.com.tr",
+   "group": "lockbit5",
+   "country": "TR",
+   "country_name": "Türkiye",
+   "date": "2026-12-26",
+   "activity": "Healthcare"
+  },
+  {
+   "victim": "ROLAND BERGER",
+   "group": "Sanguis",
+   "country": "DE",
+   "country_name": "Germany",
+   "date": "2026-12-26",
+   "activity": "Professional Services"
+  },
+  {
+   "victim": "Hamilton Insurance Group",
+   "group": "everest",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-26",
+   "activity": "Financial Services"
+  },
+  {
+   "victim": "Krypton Chemists",
+   "group": "rhysida",
+   "country": "??",
+   "country_name": "Unknown",
+   "date": "2026-12-25",
+   "activity": "Manufacturing"
+  },
+  {
+   "victim": "V&A Inc.",
+   "group": "incransom",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Professional Services"
+  },
+  {
+   "victim": "Ventec Life Systems",
+   "group": "rhysida",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Healthcare"
+  },
+  {
+   "victim": "Greenfield Industries, Inc.",
+   "group": "incransom",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Manufacturing"
+  },
+  {
+   "victim": "L** T**** L**************",
+   "group": "Doommageddon",
+   "country": "??",
+   "country_name": "Unknown",
+   "date": "2026-12-25",
+   "activity": "Not Found"
+  },
+  {
+   "victim": "DOMAR Construction & Development Ltd and Inbar Hotel, Yehud and Arad",
+   "group": "rhysida",
+   "country": "IL",
+   "country_name": "Israel",
+   "date": "2026-12-25",
+   "activity": "Hospitality"
+  },
+  {
+   "victim": "Mantina Quarries and Mantina Concrete",
+   "group": "incransom",
+   "country": "AU",
+   "country_name": "Australia",
+   "date": "2026-12-25",
+   "activity": "Manufacturing"
+  },
+  {
+   "victim": "Instacart",
+   "group": "emperador",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Retail & E-Commerce"
+  },
+  {
+   "victim": "CSX Group",
+   "group": "Whitearmor",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Transportation"
+  },
+  {
+   "victim": "PSALM Corporation",
+   "group": "qilin",
+   "country": "PH",
+   "country_name": "Philippines",
+   "date": "2026-12-25",
+   "activity": "Government & Defense"
+  },
+  {
+   "victim": "Centrum Usług Logistycznych",
+   "group": "qilin",
+   "country": "PL",
+   "country_name": "Poland",
+   "date": "2026-12-25",
+   "activity": "Transportation"
+  },
+  {
+   "victim": "Aluminum Blanking Company",
+   "group": "qilin",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Manufacturing"
+  },
+  {
+   "victim": "Avantia Labs, Inc.",
+   "group": "qilin",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Not Found"
+  },
+  {
+   "victim": "GSK InTek Co., Ltd",
+   "group": "qilin",
+   "country": "TW",
+   "country_name": "Taiwan",
+   "date": "2026-12-25",
+   "activity": "Healthcare"
+  },
+  {
+   "victim": "Comcast",
+   "group": "TheCabal",
+   "country": "US",
+   "country_name": "United States",
+   "date": "2026-12-25",
+   "activity": "Technology"
+  },
+  {
+   "victim": "ESMT (https://www.esmt.com.tw/en)",
+   "group": "qilin",
+   "country": "TW",
+   "country_name": "Taiwan",
+   "date": "2026-12-25",
+   "activity": "Education"
+  },
+  {
+   "victim": "Elite Semiconductor Microelectronics Tech (ESMT)",
+   "group": "unknown",
+   "country": "TW",
+   "country_name": "Taiwan",
+   "date": "2026-12-25",
+   "activity": ""
   }
  ],
  "kev_recent": [
